@@ -10,6 +10,6 @@ La clave para firmar la app de Android no está aquí, a propósito.
 ## Versión para GitHub (en preparación)
 
 - `docs/`: la página que publica GitHub. Se arma con `python3 github/armar.py`; no se edita a mano.
-- `github/config.js`: los datos del proyecto de Firebase. Todavía está vacío.
+- `github/config.js`: los datos del proyecto de Firebase (no son secretos).
 - `github/firestore.rules`: las reglas que hacen privada la lista. Van en la consola de Firebase.
 - `github/nube.js`: conecta la app con Firebase, Google Calendar y el micrófono del navegador.

@@ -1,6 +1,7 @@
 """Arma docs/ (la página de GitHub) a partir de web/ (la app). Uso: python3 github/armar.py"""
-import pathlib,shutil
+import json,pathlib,re,shutil
 R=pathlib.Path(__file__).resolve().parent.parent;W,G,D=R/'web',R/'github',R/'docs';D.mkdir(exist_ok=True)
+NOMBRE=(G/'nombre.txt').read_text().strip()  # para cambiar el nombre, edita github/nombre.txt
 def cambia(s,pares):
     for a,b in pares:
         assert s.count(a)>=1,'No encontré: '+a[:60]
@@ -16,12 +17,14 @@ h=cambia(h,[('<link rel="stylesheet"','<meta name="robots" content="noindex"><me
  ('la cuenta de Google que conectaste a Claude','la misma cuenta de Google con la que entras aquí'),
  ('deja esa pestaña abierta.</p></div>','deja esa pestaña abierta.</p></div><button class="big" id="salir" style="background:#e6eff3;color:var(--ink)">Cerrar sesión</button>'),
  ('<script src="entender.js">',''.join(f'<script src="{FB}{m}-compat.js"></script>' for m in('app','auth','firestore'))+'<script src="config.js"></script><script src="nube.js"></script><script src="entender.js">')])
-(D/'index.html').write_text(h)
+(D/'index.html').write_text(h.replace('Mis pendientes',NOMBRE.replace('&','&amp;').replace('<','&lt;')))
 j=cambia((W/'app.js').read_text(),[("URLAPP='https://claude.ai/artifact/2zfgGW98JDKZ17szywwGjE'","URLAPP=NUBE.url"),
  ("String(e.description||'').includes(URLAPP)","/Mis pendientes[^]*https:\\/\\//.test(e.description||'')"),
  ("const porque=","Object.assign(ERR,NUBE.err);const porque="),
  ("Hola, Jerson'","Hola'+NUBE.nombre"),("'Buenos días, Jerson'","'Buenos días'+NUBE.nombre"),("'Buenas tardes, Jerson'","'Buenas tardes'+NUBE.nombre"),("'Buenas noches, Jerson'","'Buenas noches'+NUBE.nombre")])
+js=NOMBRE.replace('\\','').replace("'",'’')
+j=j.replace('Mis pendientes',js).replace('/'+js+'[^]*','/(?:Mis pendientes|'+re.escape(js).replace('\\ ',' ')+')[^]*').replace('/^Aviso de prueba de '+js+'/','/^Aviso de prueba de /')
 (D/'app.js').write_text(j)
 for f in(W/'entender.js',G/'nube.js',G/'config.js'):shutil.copy(f,D/f.name)
-(D/'manifest.json').write_text('{"name":"Mis pendientes","short_name":"Pendientes","start_url":"./","scope":"./","display":"standalone","background_color":"#07202d","theme_color":"#07202d","icons":[{"src":"icono-192.png","sizes":"192x192","type":"image/png"},{"src":"icono-512.png","sizes":"512x512","type":"image/png","purpose":"any maskable"}]}')
+(D/'manifest.json').write_text('{"name":'+json.dumps(NOMBRE,ensure_ascii=False)+',"short_name":'+json.dumps(NOMBRE[:14].strip() if len(NOMBRE)>14 else NOMBRE,ensure_ascii=False)+',"start_url":"./","scope":"./","display":"standalone","background_color":"#07202d","theme_color":"#07202d","icons":[{"src":"icono-192.png","sizes":"192x192","type":"image/png"},{"src":"icono-512.png","sizes":"512x512","type":"image/png","purpose":"any maskable"}]}')
 (D/'.nojekyll').write_text('')

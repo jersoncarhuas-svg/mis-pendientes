@@ -8,6 +8,6 @@ window.CONFIG_FIREBASE = {
   messagingSenderId: '36013485178',
   appId: '1:36013485178:web:13edc50e3fbb4c57699fc3'
 };
-// Voz grabada: la app graba el audio y Gemini, dentro de tu Firebase, lo pasa a texto. Apagada mientras "sitio" esté vacío.
-// "sitio" es la clave de sitio de reCAPTCHA v3, que es pública. La clave secreta va solo en la consola de Firebase, en App Check.
-window.CONFIG_VOZ = {sitio: '', modelo: 'gemini-3.5-flash-lite'};
+// Voz grabada: la app graba el audio y Gemini, dentro de tu Firebase, lo pasa a texto. Se apaga dejando "sitio" vacío.
+// "sitio" es la clave web de Fraud Defense (reCAPTCHA Enterprise) registrada en App Check. Es pública y no tiene clave secreta.
+window.CONFIG_VOZ = {sitio: '6LfVnlQuAAAAAB4gpNkzfuzZyE-m_H7G7Km2NNQo', modelo: 'gemini-3.5-flash-lite'};

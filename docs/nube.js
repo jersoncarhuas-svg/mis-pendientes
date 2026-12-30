@@ -77,6 +77,7 @@ document.addEventListener('DOMContentLoaded',()=>{const d=document.getElementByI
   firebase.initializeApp(C);auth=firebase.auth();fs=firebase.firestore();fs.settings({ignoreUndefinedProperties:true,merge:true});
   b.onclick=async()=>{b.disabled=true;m.textContent='Abriendo Google…';try{const r=await auth.signInWithPopup(prov());guardaTok(r.credential&&r.credential.accessToken)}catch(e){console.error(e);m.textContent=e.code==='auth/popup-blocked'?'Tu navegador bloqueó la ventana de Google. Permítela y toca otra vez.':e.code==='auth/unauthorized-domain'?'Falta autorizar esta página en Firebase.':'No se pudo entrar. Toca otra vez.'}b.disabled=false};
   let antes=null;auth.onAuthStateChanged(u=>{if(antes&&(!u||u.uid!==antes))return location.reload();if(u){antes=u.uid;d.hidden=true;listo(u)}else{d.hidden=false;b.hidden=false;m.textContent='Tu lista es privada: solo se ve con tu cuenta.'}});
+  document.getElementById('voz-n').hidden=!(window.vozGrabada&&vozGrabada());
   // Graba 4 segundos y los reproduce aquí mismo. El audio no sale del equipo ni se guarda.
   const pm=document.getElementById('pru-mic'),pr=document.getElementById('pru-res');
   pm.onclick=async()=>{pm.disabled=true;let fl,ctx,t;const di=m=>pr.textContent=m;try{di('Abriendo el micrófono…');fl=await navigator.mediaDevices.getUserMedia({audio:true});

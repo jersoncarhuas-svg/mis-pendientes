@@ -3,8 +3,8 @@
 window.vozGrabada=()=>{
 const C=window.CONFIG_VOZ||{};if(!C.sitio||!window.MediaRecorder||!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia))return null;
 const B='https://www.gstatic.com/firebasejs/13.5.1/firebase-';let modelo=null,p,f,s,ses=null;
-const cargar=()=>modelo||(modelo=(async()=>{const[{initializeApp},{initializeAppCheck,ReCaptchaV3Provider},{getAI,getGenerativeModel,GoogleAIBackend}]=await Promise.all(['app','app-check','ai'].map(m=>import(B+m+'.js')));
-  const app=initializeApp(window.CONFIG_FIREBASE,'voz');initializeAppCheck(app,{provider:new ReCaptchaV3Provider(C.sitio),isTokenAutoRefreshEnabled:false});
+const cargar=()=>modelo||(modelo=(async()=>{const[{initializeApp},{initializeAppCheck,ReCaptchaEnterpriseProvider},{getAI,getGenerativeModel,GoogleAIBackend}]=await Promise.all(['app','app-check','ai'].map(m=>import(B+m+'.js')));
+  const app=initializeApp(window.CONFIG_FIREBASE,'voz');initializeAppCheck(app,{provider:new ReCaptchaEnterpriseProvider(C.sitio),isTokenAutoRefreshEnabled:false});
   return getGenerativeModel(getAI(app,{backend:new GoogleAIBackend()}),{model:C.modelo,generationConfig:{temperature:0}},{timeout:25000})})().catch(e=>{modelo=null;throw e}));
 const b64=b=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result.slice(r.result.indexOf(',')+1));r.onerror=no;r.readAsDataURL(b)});
 const suelta=x=>{clearInterval(x.t);if(x.flujo)x.flujo.getTracks().forEach(t=>t.stop());if(x.ctx)x.ctx.close().catch(()=>{})};

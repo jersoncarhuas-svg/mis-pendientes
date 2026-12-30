@@ -60,6 +60,12 @@ function voz(){const R=window.SpeechRecognition||window.webkitSpeechRecognition;
     start:async({language})=>{if(ses)return;ses={lang:language==='es'?'es-PE':language,firme:'',parcial:'',sonido:false,abrio:false,fin:false,ini:Date.now(),veces:0};escucha(ses)}}}
 window.NUBE={url:pag,get nombre(){const n=auth&&auth.currentUser&&auth.currentUser.displayName;return n?', '+n.split(' ')[0]:''},
   err:{needs_reauth:'falta renovar tu permiso de Google; toca Reintentar',approval_required:'falta tu permiso para usar Google Calendar; toca Reintentar y márcalo',api:'falta activar Google Calendar API en tu proyecto de Google',unavailable:'no hay conexión'}};
+// Se actualiza sola: al abrir o volver a la app mira si hay una versión nueva. No recarga si estás escribiendo o hablando.
+const V=window.VERSION||{};let vista=0;
+async function revisa(){if(!V.v||document.hidden||navigator.onLine===false||Date.now()-vista<30000)return;vista=Date.now();try{const n=await(await fetch('version.json?t='+Date.now(),{cache:'no-store'})).json();
+  if(n.v===V.v||document.querySelector('dialog[open]')||new URLSearchParams(location.search).get('v')===n.v)return;location.replace(pag+'?v='+n.v)}catch{}}
+document.addEventListener('visibilitychange',revisa);setInterval(revisa,300000);
+document.addEventListener('DOMContentLoaded',()=>{document.querySelectorAll('.ver').forEach(e=>e.textContent=V.n?'Versión '+V.n:'');revisa()});
 window.claude={use:async n=>{if(n==='dictation')return voz();if(n==='sample')return null;const u=await entro;return n==='db'?base(u.uid):n==='mcp'?mcp:null}};
 document.addEventListener('DOMContentLoaded',()=>{const d=document.getElementById('entrar'),b=document.getElementById('en-b'),m=document.getElementById('en-m'),sal=document.getElementById('salir');
   if(!puesto){m.textContent='Falta conectar esta página con tu Firebase.';b.hidden=true;return}

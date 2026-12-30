@@ -16,7 +16,7 @@ h=cambia(h,[('<link rel="stylesheet"','<meta name="robots" content="noindex"><me
  ('<header>','<div id="entrar"><img src="icono-192.png" alt=""><h1>Mis pendientes</h1><p id="en-m" role="status">Cargando…</p><button id="en-b" hidden>Entrar con Google</button><p class="ver" style="font-size:14px"></p></div>\n<header>'),
  ('la cuenta de Google que conectaste a Claude','la misma cuenta de Google con la que entras aquí'),
  ('deja esa pestaña abierta.</p></div>','deja esa pestaña abierta.</p></div><button class="big" id="salir" style="background:#e6eff3;color:var(--ink)">Cerrar sesión</button><p class="ver" style="text-align:center;color:var(--soft);font-size:14px;margin-top:14px"></p>'),
- ('<script src="entender.js">',''.join(f'<script src="{FB}{m}-compat.js"></script>' for m in('app','auth','firestore'))+'<script src="config.js"></script><script src="nube.js"></script><script src="entender.js">')])
+ ('<script src="entender.js">',''.join(f'<script src="{FB}{m}-compat.js"></script>' for m in('app','auth','firestore'))+'<script src="config.js"></script><script src="voz.js"></script><script src="nube.js"></script><script src="entender.js">')])
 (D/'index.html').write_text(h.replace('Mis pendientes',NOMBRE.replace('&','&amp;').replace('<','&lt;')))
 j=cambia((W/'app.js').read_text(),[("URLAPP='https://claude.ai/artifact/2zfgGW98JDKZ17szywwGjE'","URLAPP=NUBE.url"),
  ("String(e.description||'').includes(URLAPP)","/Mis pendientes[^]*https:\\/\\//.test(e.description||'')"),
@@ -25,16 +25,16 @@ j=cambia((W/'app.js').read_text(),[("URLAPP='https://claude.ai/artifact/2zfgGW98
 js=NOMBRE.replace('\\','').replace("'",'’')
 j=j.replace('Mis pendientes',js).replace('/'+js+'[^]*','/(?:Mis pendientes|'+re.escape(js).replace('\\ ',' ')+')[^]*').replace('/^Aviso de prueba de '+js+'/','/^Aviso de prueba de /')
 (D/'app.js').write_text(j)
-for f in(W/'entender.js',G/'nube.js',G/'config.js'):shutil.copy(f,D/f.name)
+for f in(W/'entender.js',G/'nube.js',G/'voz.js',G/'config.js'):shutil.copy(f,D/f.name)
 (D/'manifest.json').write_text('{"name":'+json.dumps(NOMBRE,ensure_ascii=False)+',"short_name":'+json.dumps(NOMBRE[:14].strip() if len(NOMBRE)>14 else NOMBRE,ensure_ascii=False)+',"start_url":"./","scope":"./","display":"standalone","background_color":"#07202d","theme_color":"#07202d","icons":[{"src":"icono-192.png","sizes":"192x192","type":"image/png"},{"src":"icono-512.png","sizes":"512x512","type":"image/png","purpose":"any maskable"}]}')
 (D/'.nojekyll').write_text('')
 # Cada cambio lleva un número propio: el navegador no usa una copia vieja y la app se actualiza sola.
 import datetime
-v=hashlib.sha1(b''.join((D/f).read_bytes() for f in('index.html','app.js','nube.js','entender.js','config.js'))).hexdigest()[:8]
+v=hashlib.sha1(b''.join((D/f).read_bytes() for f in('index.html','app.js','nube.js','voz.js','entender.js','config.js'))).hexdigest()[:8]
 f=D/'version.json';ant=json.loads(f.read_text()) if f.exists() else {'v':'','n':3}
 n=ant['n'] if ant['v']==v else ant['n']+1
 f.write_text(json.dumps({'v':v,'n':n}))
 h=(D/'index.html').read_text()
-for x in('app.js','nube.js','entender.js','config.js'):h=h.replace(f'src="{x}"',f'src="{x}?v={v}"')
+for x in('app.js','nube.js','voz.js','entender.js','config.js'):h=h.replace(f'src="{x}"',f'src="{x}?v={v}"')
 h=h.replace('</head>',f'<script>window.VERSION={{v:"{v}",n:{n}}}</script></head>',1)
 (D/'index.html').write_text(h)

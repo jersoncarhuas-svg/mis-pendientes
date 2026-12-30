@@ -29,7 +29,7 @@ const mcp={callTool:async(_,t,i)=>({payload:await herr[t](i)})};
 const escribir=f=>navigator.onLine===false?Promise.reject({code:'unavailable'}):f();
 function base(uid){const r='usuarios/'+uid+'/',doc=k=>{const d=fs.doc(r+k);return{id:d.id,get:()=>d.get(),set:v=>escribir(()=>d.set(v)),update:v=>escribir(()=>d.update(v)),delete:()=>escribir(()=>d.delete()),onSnapshot:(a,b)=>d.onSnapshot({includeMetadataChanges:true},a,b)}};
   return{doc,collection:c=>{let q=fs.collection(r+c);return{limit(n){q=q.limit(n);return this},onSnapshot:(a,b)=>q.onSnapshot({includeMetadataChanges:true},a,b)}}}}
-function voz(){const R=window.SpeechRecognition||window.webkitSpeechRecognition;if(!R||/iPhone|iPad/.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1))return null;
+function voz(){const g=window.vozGrabada&&vozGrabada();if(g)return g;const R=window.SpeechRecognition||window.webkitSpeechRecognition;if(!R||/iPhone|iPad/.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1))return null;
   let p,f,s,r=null,ses=null;
   const CAUSA={'not-allowed':'Chrome no tiene permiso para usar el micrófono. Toca el ícono que está a la izquierda de la dirección de la página, entra a Permisos y activa Micrófono.',
     'service-not-allowed':'Este equipo no deja usar el servicio de voz. Revisa que la app Google esté activa y con permiso de micrófono.',

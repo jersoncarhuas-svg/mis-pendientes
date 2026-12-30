@@ -36,11 +36,12 @@ function voz(){const g=window.vozGrabada&&vozGrabada();if(g)return g;const R=win
     'audio-capture':'No encontré un micrófono que funcione. Si tienes un equipo Bluetooth conectado, desconéctalo y prueba otra vez.',
     network:'No hay conexión con el servicio de voz de Google. Revisa tu internet.','language-not-supported':'El servicio de voz de este equipo no tiene español.',
     mudo:'El micrófono abrió, pero no entró sonido. Puede que lo esté usando otra app, como una llamada, o un equipo Bluetooth. Ciérralos y prueba otra vez.',
+    callado:'El dictado de Chrome abrió, pero no devolvió nada. No parece ser tu micrófono, sino el servicio de voz del equipo. Para confirmarlo, entra a Avisos y toca Probar micrófono.',
     ruido:'Escuché sonido, pero no entendí las palabras. Habla más cerca del equipo y prueba otra vez.',
     servicio:'El servicio de voz de este equipo no respondió. Revisa que la app Google esté activa y actualizada.'};
   function acaba(x,err){if(ses!==x)return;ses=null;r=null;clearTimeout(x.t);const t=(x.firme||x.parcial).trim();
     if(t){f({text:t});return s({state:'idle',reason:'viewer_stopped'})}
-    const c=CAUSA[err]?err:!x.abrio?'servicio':x.sonido?'ruido':'mudo';console.warn('voz',err,c);
+    const c=CAUSA[err]?err:!x.abrio?'servicio':x.sonido?'ruido':err?'mudo':'callado';console.warn('voz',err,c);
     s({state:'idle',reason:'viewer_stopped',detalle:CAUSA[c]+' (Código: '+(err||c)+')'})}
   function escucha(x){const q=r=new R();let err='';q.lang=x.lang;q.interimResults=true;q.continuous=false;q.maxAlternatives=1;
     clearTimeout(x.t);x.t=setTimeout(()=>{try{q.abort()}catch{}acaba(x,x.abrio?'':'servicio')},x.abrio?20000:9000);
@@ -73,5 +74,15 @@ document.addEventListener('DOMContentLoaded',()=>{const d=document.getElementByI
   firebase.initializeApp(C);auth=firebase.auth();fs=firebase.firestore();fs.settings({ignoreUndefinedProperties:true,merge:true});
   b.onclick=async()=>{b.disabled=true;m.textContent='Abriendo Google…';try{const r=await auth.signInWithPopup(prov());guardaTok(r.credential&&r.credential.accessToken)}catch(e){console.error(e);m.textContent=e.code==='auth/popup-blocked'?'Tu navegador bloqueó la ventana de Google. Permítela y toca otra vez.':e.code==='auth/unauthorized-domain'?'Falta autorizar esta página en Firebase.':'No se pudo entrar. Toca otra vez.'}b.disabled=false};
   let antes=null;auth.onAuthStateChanged(u=>{if(antes&&(!u||u.uid!==antes))return location.reload();if(u){antes=u.uid;d.hidden=true;listo(u)}else{d.hidden=false;b.hidden=false;m.textContent='Tu lista es privada: solo se ve con tu cuenta.'}});
+  // Graba 4 segundos y los reproduce aquí mismo. El audio no sale del equipo ni se guarda.
+  const pm=document.getElementById('pru-mic'),pr=document.getElementById('pru-res');
+  pm.onclick=async()=>{pm.disabled=true;let fl,ctx,t;const di=m=>pr.textContent=m;try{di('Abriendo el micrófono…');fl=await navigator.mediaDevices.getUserMedia({audio:true});
+      const A=window.AudioContext||window.webkitAudioContext;ctx=new A();ctx.resume().catch(()=>{});const an=ctx.createAnalyser(),d=new Uint8Array(1024);an.fftSize=1024;ctx.createMediaStreamSource(fl).connect(an);let max=0;
+      const rec=new MediaRecorder(fl),tr=[];rec.ondataavailable=e=>tr.push(e.data);const para=new Promise(r=>rec.onstop=r);rec.start();const ini=Date.now();
+      await new Promise(ok=>t=setInterval(()=>{an.getByteTimeDomainData(d);let q=0;for(const v of d)q+=(v-128)**2;const n=Math.sqrt(q/1024);max=Math.max(max,n);di('Habla ahora… '+'▮'.repeat(Math.min(12,Math.ceil(n/2))));if(Date.now()-ini>4000)ok()},100));
+      clearInterval(t);rec.stop();await para;fl.getTracks().forEach(x=>x.stop());
+      if(max<=2.5)di('No entró sonido a la página. Resultado: SIN SONIDO');else{di('Tu micrófono funciona en esta página. Escúchate. Resultado: CON SONIDO');const a=new Audio(URL.createObjectURL(new Blob(tr,{type:rec.mimeType})));a.onended=()=>URL.revokeObjectURL(a.src);a.play().catch(()=>{})}
+    }catch(e){console.error(e);di((e.name==='NotAllowedError'?'La página no tiene permiso para usar el micrófono.':'No se pudo abrir el micrófono.')+' Resultado: '+(e.name||'ERROR'))}
+    finally{clearInterval(t);if(fl)fl.getTracks().forEach(x=>x.stop());if(ctx)ctx.close().catch(()=>{});pm.disabled=false}};
   sal.onclick=()=>{guardaTok('');auth.signOut()}});
 })();

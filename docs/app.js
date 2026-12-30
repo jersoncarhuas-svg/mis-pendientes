@@ -223,9 +223,9 @@ $('b-mic').onclick=()=>hablar();
 let dic=null,st='idle',dicho='',vale=false;
 if(window.claude&&claude.use)claude.use('dictation').then(d=>{dic=d;if(!d)return;const pon=t=>{$('oido').className='on';$('oido').textContent=t};
   d.onPartial(({text})=>{if(text)pon(dicho+text)});d.onFinal(({text})=>{dicho+=text;pon(dicho)});
-  d.onState(({state,reason})=>{st=state;if(state==='listening'&&!dicho)$('oido').textContent='Di tu pendiente, con día y hora';if(state==='idle'){const t=dicho.trim(),si=(vale||reason==='viewer_stopped')&&$('d-oye').open;dicho='';vale=false;if(si){$('d-oye').close();oido(t)}else if($('d-oye').open)$('d-oye').close();
+  d.onState(({state,reason,detalle})=>{st=state;if(state==='idle'&&detalle&&!dicho.trim()){const v=$('d-oye').open;vale=false;if(v){$('d-oye').close();sinMic(detalle+' Mientras tanto, díctalo aquí con el micrófono de tu teclado.')}return}if(state==='listening'&&!dicho)$('oido').textContent='Di tu pendiente, con día y hora';if(state==='idle'){const t=dicho.trim(),si=(vale||reason==='viewer_stopped')&&$('d-oye').open;dicho='';vale=false;if(si){$('d-oye').close();oido(t)}else if($('d-oye').open)$('d-oye').close();
     if(reason==='unavailable'){dic=null;sinMic()}}})}).catch(console.error);
-function sinMic(){abre('d-esc');avisoEsc('Toca el micrófono de tu teclado, habla y luego toca Agendar.');$('txt').focus()}
+function sinMic(m){abre('d-esc');avisoEsc(m||'Toca el micrófono de tu teclado, habla y luego toca Agendar.');$('txt').focus()}
 function hablar(){if(!dic)return sinMic();if(st!=='idle')return;dicho='';vale=false;const p=dic.start({language:'es'});$('oido').className='';$('oido').textContent='Abriendo el micrófono…';abre('d-oye');
   p.catch(e=>{if($('d-oye').open)$('d-oye').close();if(e.code==='unavailable')return;if(e.code!=='stopped')toast(e.code==='not_granted'?'El micrófono está bloqueado. Permítelo en Chrome.':'No se abrió el micrófono. Toca otra vez.')})}
 $('o-ok').onclick=()=>{vale=true;if(dic)dic.stop().catch(()=>{})};

@@ -1,5 +1,5 @@
 """Arma docs/ (la página de GitHub) a partir de web/ (la app). Uso: python3 github/armar.py"""
-import json,pathlib,re,shutil
+import hashlib,json,pathlib,re,shutil
 R=pathlib.Path(__file__).resolve().parent.parent;W,G,D=R/'web',R/'github',R/'docs';D.mkdir(exist_ok=True)
 NOMBRE=(G/'nombre.txt').read_text().strip()  # para cambiar el nombre, edita github/nombre.txt
 def cambia(s,pares):
@@ -28,3 +28,8 @@ j=j.replace('Mis pendientes',js).replace('/'+js+'[^]*','/(?:Mis pendientes|'+re.
 for f in(W/'entender.js',G/'nube.js',G/'config.js'):shutil.copy(f,D/f.name)
 (D/'manifest.json').write_text('{"name":'+json.dumps(NOMBRE,ensure_ascii=False)+',"short_name":'+json.dumps(NOMBRE[:14].strip() if len(NOMBRE)>14 else NOMBRE,ensure_ascii=False)+',"start_url":"./","scope":"./","display":"standalone","background_color":"#07202d","theme_color":"#07202d","icons":[{"src":"icono-192.png","sizes":"192x192","type":"image/png"},{"src":"icono-512.png","sizes":"512x512","type":"image/png","purpose":"any maskable"}]}')
 (D/'.nojekyll').write_text('')
+# Cada cambio lleva un número propio, para que el navegador no use una copia vieja.
+v=hashlib.sha1(b''.join((D/f).read_bytes() for f in('app.js','nube.js','entender.js','config.js'))).hexdigest()[:8]
+h=(D/'index.html').read_text()
+for f in('app.js','nube.js','entender.js','config.js'):h=h.replace(f'src="{f}"',f'src="{f}?v={v}"')
+(D/'index.html').write_text(h)

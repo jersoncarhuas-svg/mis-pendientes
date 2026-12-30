@@ -30,13 +30,34 @@ const escribir=f=>navigator.onLine===false?Promise.reject({code:'unavailable'}):
 function base(uid){const r='usuarios/'+uid+'/',doc=k=>{const d=fs.doc(r+k);return{id:d.id,get:()=>d.get(),set:v=>escribir(()=>d.set(v)),update:v=>escribir(()=>d.update(v)),delete:()=>escribir(()=>d.delete()),onSnapshot:(a,b)=>d.onSnapshot({includeMetadataChanges:true},a,b)}};
   return{doc,collection:c=>{let q=fs.collection(r+c);return{limit(n){q=q.limit(n);return this},onSnapshot:(a,b)=>q.onSnapshot({includeMetadataChanges:true},a,b)}}}}
 function voz(){const R=window.SpeechRecognition||window.webkitSpeechRecognition;if(!R||/iPhone|iPad/.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1))return null;
-  let p,f,s,r=null;return{onPartial:x=>p=x,onFinal:x=>f=x,onState:x=>s=x,stop:async()=>{if(r)r.stop()},
-    start:({language})=>new Promise((ok,no)=>{let err='',abrio=false;r=new R();r.lang=language==='es'?'es-PE':language;r.interimResults=true;r.continuous=false;
-      r.onstart=()=>{abrio=true;s({state:'listening'});ok()};
-      r.onresult=e=>{let t='',fin=false;for(let i=e.resultIndex;i<e.results.length;i++){t+=e.results[i][0].transcript;fin=e.results[i].isFinal}fin?f({text:t}):p({text:t})};
-      r.onerror=e=>err=e.error;
-      r.onend=()=>{r=null;const nada=['network','service-not-allowed','language-not-supported','audio-capture'].includes(err);if(!abrio||err==='not-allowed')no({code:err==='not-allowed'?'not_granted':'unavailable'});s({state:'idle',reason:nada?'unavailable':'viewer_stopped'})};
-      try{r.start()}catch(e){r=null;no({code:'error'})}})}}
+  let p,f,s,r=null,ses=null;
+  const CAUSA={'not-allowed':'Chrome no tiene permiso para usar el micrófono. Toca el ícono que está a la izquierda de la dirección de la página, entra a Permisos y activa Micrófono.',
+    'service-not-allowed':'Este equipo no deja usar el servicio de voz. Revisa que la app Google esté activa y con permiso de micrófono.',
+    'audio-capture':'No encontré un micrófono que funcione. Si tienes un equipo Bluetooth conectado, desconéctalo y prueba otra vez.',
+    network:'No hay conexión con el servicio de voz de Google. Revisa tu internet.','language-not-supported':'El servicio de voz de este equipo no tiene español.',
+    mudo:'El micrófono abrió, pero no entró sonido. Puede que lo esté usando otra app, como una llamada, o un equipo Bluetooth. Ciérralos y prueba otra vez.',
+    ruido:'Escuché sonido, pero no entendí las palabras. Habla más cerca del equipo y prueba otra vez.',
+    servicio:'El servicio de voz de este equipo no respondió. Revisa que la app Google esté activa y actualizada.'};
+  function acaba(x,err){if(ses!==x)return;ses=null;r=null;clearTimeout(x.t);const t=(x.firme||x.parcial).trim();
+    if(t){f({text:t});return s({state:'idle',reason:'viewer_stopped'})}
+    const c=CAUSA[err]?err:!x.abrio?'servicio':x.sonido?'ruido':'mudo';console.warn('voz',err,c);
+    s({state:'idle',reason:'viewer_stopped',detalle:CAUSA[c]+' (Código: '+(err||c)+')'})}
+  function escucha(x){const q=r=new R();let err='';q.lang=x.lang;q.interimResults=true;q.continuous=false;q.maxAlternatives=1;
+    clearTimeout(x.t);x.t=setTimeout(()=>{try{q.abort()}catch{}acaba(x,x.abrio?'':'servicio')},x.abrio?20000:9000);
+    q.onstart=()=>{if(ses!==x)return;const ya=x.abrio;x.abrio=true;clearTimeout(x.t);x.t=setTimeout(()=>{try{q.abort()}catch{}acaba(x,'')},30000);if(!ya)s({state:'listening'});if(x.fin)q.stop()};
+    q.onsoundstart=q.onspeechstart=()=>{x.sonido=true};
+    // En Android el resultado firme a veces no llega o llega vacío: por eso se guarda también lo último que se fue oyendo.
+    q.onresult=e=>{if(ses!==x)return;let t='',firme=true;for(let i=0;i<e.results.length;i++){t+=e.results[i][0].transcript;firme=firme&&e.results[i].isFinal}if(!t.trim())return;x.sonido=true;x.parcial=t;if(firme)x.firme=t;p({text:t})};
+    q.onerror=e=>err=e.error;
+    q.onend=()=>{if(ses!==x)return;const t=x.firme||x.parcial;
+      if(!t&&!x.fin&&err==='language-not-supported'&&x.lang!=='es-ES'){x.lang='es-ES';return escucha(x)}
+      // Android corta muy rápido si demoras en hablar: vuelve a escuchar hasta unos 12 segundos.
+      if(!t&&!x.fin&&x.abrio&&(!err||err==='no-speech')&&Date.now()-x.ini<12000&&x.veces++<4)return setTimeout(()=>ses===x&&(x.fin?acaba(x,err):escucha(x)),150);
+      acaba(x,err)};
+    try{q.start()}catch(e){console.error(e);acaba(x,'servicio')}}
+  return{onPartial:x=>p=x,onFinal:x=>f=x,onState:x=>s=x,
+    stop:async()=>{const x=ses;if(!x)return;x.fin=true;try{r.stop()}catch{}clearTimeout(x.t);x.t=setTimeout(()=>acaba(x,''),2500)},
+    start:async({language})=>{if(ses)return;ses={lang:language==='es'?'es-PE':language,firme:'',parcial:'',sonido:false,abrio:false,fin:false,ini:Date.now(),veces:0};escucha(ses)}}}
 window.NUBE={url:pag,get nombre(){const n=auth&&auth.currentUser&&auth.currentUser.displayName;return n?', '+n.split(' ')[0]:''},
   err:{needs_reauth:'falta renovar tu permiso de Google; toca Reintentar',approval_required:'falta tu permiso para usar Google Calendar; toca Reintentar y márcalo',api:'falta activar Google Calendar API en tu proyecto de Google',unavailable:'no hay conexión'}};
 window.claude={use:async n=>{if(n==='dictation')return voz();if(n==='sample')return null;const u=await entro;return n==='db'?base(u.uid):n==='mcp'?mcp:null}};

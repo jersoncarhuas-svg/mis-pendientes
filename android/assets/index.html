@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<title>Mis pendientes</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--bg:#dff1f7;--card:#fff;--ink:#06222e;--soft:#44616e;--line:#b9d8e3;--head:#06222e;--pink:#ff2e7e;--pinkt:#b80d50;--btn:#c4145a;--btnt:#fff}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;-webkit-user-select:none;user-select:none;background:var(--bg);color:var(--ink);font:16px/1.5 sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}input,textarea{-webkit-user-select:text;user-select:text}
+h1,h2{font-family:sans-serif;font-weight:500;margin:0;line-height:1.1}
+h1{font-size:clamp(32px,7vw,46px)}h1::first-letter{text-transform:uppercase}h2{font-size:21px}
+header{background:var(--head);color:#e6f5fa;padding:24px 0 0}
+.w{max-width:860px;margin:auto;padding-inline:16px}
+header p{margin:8px 0 12px;color:#b4d3df}
+.n{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:16px}.n div{font-size:14px;color:#b4d3df}.n b{display:block;font:500 38px/1.05 sans-serif;color:#fff}.n div:first-child b{color:#ff6ea6}
+nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin-top:12px}
+nav a{color:#b4d3df;text-decoration:none;text-align:center;font-size:15px;font-weight:500;padding:13px 2px 11px;border-bottom:4px solid transparent}
+nav a[aria-current]{color:#fff;border-color:var(--pink)}
+main{padding-block:20px 96px}
+button,input,select,textarea{font:inherit;color:inherit}
+input,select,textarea{width:100%;min-height:46px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card)}
+input::placeholder{color:var(--soft)}
+button{min-height:46px;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:8px 16px;font-weight:600;cursor:pointer;touch-action:manipulation}
+button:active{transform:scale(.98)}button:disabled{opacity:.55}
+.p{background:var(--btn);border-color:var(--btn);color:var(--btnt)}
+:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
+form.box,.box{background:var(--card);border-radius:16px;padding:14px;margin-bottom:24px}.box input,.box select,.box textarea{background:var(--bg)}
+.g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-block:10px}
+@media(min-width:640px){.g{grid-template-columns:repeat(4,minmax(0,1fr))}dialog .g{grid-template-columns:repeat(2,minmax(0,1fr))}}
+label{display:block;font-size:14px;color:var(--soft)}label>*{margin-top:3px;font-size:16px;color:var(--ink)}
+.sec{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:22px 0 8px;min-height:46px}
+ul{list-style:none;margin:0;padding:0;background:var(--card);border-radius:16px;overflow:hidden}
+li{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;border-top:1px solid var(--line)}li:first-child{border:0}
+.c{margin-inline-end:12px;min-width:74px;border:2px solid var(--btn);color:var(--pinkt);border-radius:24px}.c[aria-pressed=true]{background:var(--btn);color:var(--btnt)}
+.t{border:0;border-radius:0;background:none;text-align:start;font-weight:500;padding:12px 14px;min-height:62px;overflow-wrap:anywhere}.t:active{transform:none}
+.t small{display:block;font-size:14px;font-weight:400;color:var(--soft)}.t .bad{color:var(--pinkt);font-weight:600}
+.d .t b{text-decoration:line-through;color:var(--soft)}.t b{font-weight:500}
+#n-texto{min-height:84px;font-size:18px;resize:vertical}#mic{width:100%;min-height:76px;font-size:20px;border-radius:16px;margin-bottom:12px;display:flex;align-items:center;justify-content:center;gap:12px}#mic svg{width:30px;height:30px;flex:none}#mic.on{background:var(--head);color:#fff;border-color:var(--pink)}#n-ok{width:100%;min-height:54px;margin-top:10px;font-size:18px}#n-est{margin:10px 0 0}#n-est:empty{display:none}#n-res ul{background:none;border-radius:0;margin-bottom:10px}#n-res li{display:block;padding:8px 0}
+.empty{background:var(--card);border-radius:16px;padding:28px 18px;text-align:center;color:var(--soft)}.empty strong{display:block;color:var(--ink);font:500 21px sans-serif;margin-bottom:4px}
+.note{padding:12px 14px;border-radius:12px;background:var(--card);border:2px solid var(--pink);margin-bottom:16px}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}.box p{margin:6px 0 12px;max-width:62ch}.box a{color:var(--pinkt)}
+.chk{display:flex;align-items:center;gap:10px;color:var(--ink);font-size:16px;min-height:46px}.chk input{width:24px;min-height:24px;margin:0;accent-color:var(--pink)}
+dialog{width:min(540px,calc(100% - 24px));border:0;border-radius:18px;background:var(--card);color:var(--ink);padding:18px}dialog::backdrop{background:#03161fb0}dialog input,dialog select,dialog textarea{background:var(--bg)}dialog h2{margin-bottom:12px}
+#toast{position:fixed;inset:auto 12px 16px;margin:auto;max-width:520px;background:var(--head);color:#e6f5fa;border:1px solid #1f4c5f;border-radius:14px;padding:8px 8px 8px 16px;display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:54px;z-index:5}#toast button{background:none;border:0;color:#ff83b1}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+<header><div class="w"><h1 id="fecha">Mis pendientes</h1><p id="resumen">Cargando tus pendientes…</p><div class="n"><div><b id="k1">–</b>Por levantar</div><div><b id="k2">–</b>Pendientes</div><div><b id="k3">–</b>OK hoy</div></div>
+<nav aria-label="Vistas"><a href="#lista-hoy">Mi lista</a><a href="#avisos">Avisos</a></nav></div></header>
+<main class="w">
+<div class="note" id="nota" role="status" hidden></div>
+<form class="box" id="nuevo" autocomplete="off">
+<button type="button" class="p" id="mic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg><span>Toca y habla</span></button>
+<label for="n-texto"><span id="n-lab">O escríbelo aquí</span><textarea id="n-texto" rows="3" maxlength="3000" placeholder="Mañana a las 10 llamar al proveedor. Lo de la asistencia ya está ok."></textarea></label>
+<button class="p" id="n-ok">Agendar</button><p id="n-est" role="status"></p><div id="n-res" hidden><ul></ul><button type="button">Deshacer</button></div></form>
+<div id="lista"></div>
+<section id="v-avisos" hidden>
+<div class="box"><h2>Aviso diario</h2><p>Todos los días, a esta hora, te digo qué tienes por levantar. Cubre también los pendientes sin hora.</p>
+<label class="chk" for="a-on"><input type="checkbox" id="a-on" checked>Activado</label>
+<label for="a-hora" style="max-width:200px">Hora<input type="time" id="a-hora" value="08:00"></label>
+<div class="row"><button class="p" id="a-ok">Guardar aviso diario</button></div><p id="a-est" role="status"></p></div>
+<div class="box"><h2>Probar en este equipo</h2><p>Te aviso en 1 minuto. Bloquea la pantalla y espera a que suene.</p><button id="a-prueba">Enviar prueba</button><p id="p-est" role="status"></p></div>
+<div class="box"><h2>Si no suena</h2><p>Revisa que las notificaciones de Mis pendientes estén permitidas y que el equipo no esté en No molestar. En Xiaomi, Oppo, Vivo o Huawei, activa también el inicio automático de la app.</p><button id="a-aj">Abrir ajustes de notificaciones</button></div>
+</section></main>
+<dialog id="ed" aria-labelledby="ed-h"><form id="ed-f" autocomplete="off"><h2 id="ed-h">Editar pendiente</h2>
+<label for="e-titulo">Pendiente<input id="e-titulo" maxlength="200" required></label>
+<div class="g"><label for="e-fecha">Fecha<input id="e-fecha" type="date"></label><label for="e-hora">Hora del aviso<input id="e-hora" type="time"></label>
+<label for="e-antes">Avisarme<select id="e-antes"><option value="0">A la hora</option><option value="10">10 min antes</option><option value="30">30 min antes</option><option value="60">1 hora antes</option></select></label><label for="e-rep">Repetir<select id="e-rep"><option value="">No</option><option value="diario">Todos los días</option><option value="laboral">Lunes a viernes</option><option value="semanal">Cada semana</option></select></label></div>
+<label for="e-nota">Nota de seguimiento<textarea id="e-nota" rows="3" maxlength="2000" placeholder="En qué va, qué falta, con quién hablar"></textarea></label>
+<div class="row"><button class="p">Guardar</button><button type="button" id="e-cancel">Cancelar</button><button type="button" id="e-del">Eliminar</button></div></form></dialog>
+<div id="toast" role="status" hidden><span></span><button type="button" hidden>Deshacer</button></div>
+<script src="entender.js"></script>
+<script src="app.js"></script>
+</body></html>

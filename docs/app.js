@@ -239,17 +239,40 @@ function pintarLis(){const t=hoy(),ini=INI>mas(t,-30)?INI:mas(t,-30),fin=mas(t,S
   h=avisoCal()+(oc?`<button class="esc" data-vj>Ver ${oc===1?'1 día cerrado anterior':oc+' días cerrados anteriores'}</button>`:'')+(h||'<div class="cg">No hay pendientes con ese filtro.</div>');
   if($('l-lis').dataset.h!==h){$('l-lis').innerHTML=h;$('l-lis').dataset.h=h}}
 $('l-q').oninput=()=>pintarLis();$('l-fi').onclick=e=>{const b=e.target.closest('[data-lf]');if(b){lf=b.dataset.lf;pintarLis()}};
-const hechosEn=f=>[...[...items.values()].filter(x=>x.repite?hecho(x,f):x.hecho&&x.hechoEl&&iso(new Date(x.hechoEl))===f),...calHechos(f)];
-const barras=(v,sub)=>{const m=Math.max(1,...v.map(x=>x.n));return `<div class="ba">${v.map(x=>`<button data-ir="${x.f}" class="${x.f===hoy()?'hoy':''}" aria-label="${largo(x.f)}: ${x.n} ${sub}"><b>${x.n}</b><i style="height:${x.n?Math.max(6,x.n/m*112):0}px"></i>${x.f===hoy()?'Hoy':cap(fmt(x.f,{weekday:'short'}).slice(0,3))}</button>`).join('')}</div>`};
-function pintarTab(){const t=hoy();traer(t,mas(t,SEM2));const g=grupos(),pas=[...Array(7)].map((_,i)=>{const f=mas(t,i-6);return{f,n:hechosEn(f).length}}),fut=[...Array(7)].map((_,i)=>{const f=mas(t,i);return{f,n:[...del(f),...calDe(f)].filter(x=>!hecho(x,f)).length}}),at=g.lev.filter(([x])=>!x.cal&&!x.repite&&x.fecha<t),s=v=>v.reduce((a,x)=>a+x.n,0);
-  $('t1').textContent=s(pas);$('t2').textContent=at.length;$('t2l').textContent=at.length===1?'atrasado':'atrasados';$('t3').textContent=s(fut);
-  const ti={};[...[...items.values()].filter(x=>x.repite||!x.hecho),...[...g.lev,...g.pen].map(p=>p[0]).filter(x=>x.cal)].forEach(x=>{const k=tipoX(x);ti[k]=(ti[k]||0)+1});const tl=Object.entries(ti).sort((a,b)=>b[1]-a[1]),tm=tl.length?tl[0][1]:1,mx=fut.reduce((a,x)=>x.n>a.n?x:a),mj=pas.reduce((a,x)=>x.n>=a.n?x:a);
-  const nom=f=>f===t?'hoy':f===mas(t,1)?'mañana':'el '+fmt(f,{weekday:'long'});
-  const h=avisoCal()+(at.length?`<h2>Resuelve primero lo atrasado</h2>`+at.slice(0,3).map(fila).join(''):'')+
-  `<div class="ca"><h2>${s(fut)?'Tu día más cargado es '+nom(mx.f):'Semana despejada'}</h2><p>Por hacer en los próximos 7 días</p>${barras(fut,'por hacer')}</div>
-  <div class="ca"><h2>${s(pas)?'Tu mejor día fue '+nom(mj.f):'Aún no hay terminados'}</h2><p>Hechos en los últimos 7 días</p>${barras(pas,'hechos')}</div>`+
-  (tl.length?`<div class="ca"><h2>Qué tipo de pendientes tienes</h2><p>Pendientes abiertos por tipo</p><div style="margin-top:10px">${tl.map(([k,n])=>`<div class="ti">${svgT(k)}<span>${TIPO[k]}</span><i style="width:${n/tm*100}%"></i><b>${n}</b></div>`).join('')}</div></div>`:'');
-  if($('p-tab').dataset.h!==h){$('p-tab').innerHTML=h;$('p-tab').dataset.h=h}}
+// Dashboard: todo sale del mismo periodo y los mismos filtros. Un día cuenta desde el 30 de diciembre.
+const T={p:'semana',a:'',d1:'',d2:'',o:'todos',k:'',s:''};
+function rango(){const t=hoy(),a=T.a||t;let x,y;if(T.p==='dia')x=y=a;else if(T.p==='semana'){x=dom(a);y=mas(x,6)}else if(T.p==='mes'){x=a.slice(0,7)+'-01';const d=dt(x);d.setMonth(d.getMonth()+1);y=mas(iso(d),-1)}else{x=T.d1||t;y=T.d2||x;if(y<x)[x,y]=[y,x];if(mas(x,91)<y)y=mas(x,91)}
+  return[x<INI?INI:x,y<INI?INI:y]}
+const nomP=(x,y)=>x===y?(x===hoy()?'Hoy, ':'')+(x===hoy()?largo(x):cap(largo(x))):T.p==='mes'?cap(fmt(y,{month:'long'}))+' de '+y.slice(0,4):corto(x)+' al '+corto(y);
+function pintarTab(){const t=hoy(),[a,b]=rango();traer(dom(t),mas(t,SEM2));traer(a,b);
+  let falta='';for(let f=dom(a);f<=b;f=mas(f,7))if(!sems.has(f))falta=falta||f;
+  const dias=[];for(let f=a;f<=b;f=mas(f,1))dias.push({f,o:delDia(f)});
+  const orig=x=>T.o==='todos'||(T.o==='cal')===!!x.cal,tip=x=>!T.k||tipoX(x)===T.k,cu=g=>dias.reduce((n,d)=>n+d.o.filter(x=>g(x)&&tip(x)).length,0);
+  const nO={todos:cu(()=>1),mios:cu(x=>!x.cal),cal:cu(x=>x.cal)},ti={};
+  for(const d of dias){const v=d.o.filter(orig);for(const x of v){const k=ti[tipoX(x)]??={n:0,ok:0};k.n++;if(hecho(x,d.f))k.ok++}d.v=v.filter(tip);d.ok=d.v.filter(x=>hecho(x,d.f)).length;const r=d.v.length-d.ok;d.at=d.f<t?r:0;d.ph=d.f<t?0:r}
+  const su=k=>dias.reduce((n,d)=>n+d[k],0),ok=su('ok'),at=su('at'),ph=su('ph'),tot=ok+at+ph,pc=tot?Math.round(ok/tot*100):0;
+  $('t-per').textContent=nomP(a,b);$('t1').textContent=ok;$('t1').nextSibling.textContent=ok===1?'cerrado':'cerrados';$('t2').textContent=at;$('t3').textContent=ph;$('t-pc').textContent=pc+'%';$('arco2').style.strokeDashoffset=289*(1-pc/100);
+  $('t-an').disabled=a<=INI;$('t-nav').hidden=T.p==='fechas';$('t-fe').hidden=T.p!=='fechas';$('t-hoy').hidden=!T.a;
+  document.querySelectorAll('[data-tp]').forEach(e=>e.setAttribute('aria-pressed',e.dataset.tp===T.p));document.querySelectorAll('[data-to]').forEach(e=>{e.setAttribute('aria-pressed',e.dataset.to===T.o);e.lastElementChild.textContent=nO[e.dataset.to]});
+  // Más de un mes se junta por semanas para que las barras se lean.
+  let g=dias.map(d=>({...d,h:d.f}));if(dias.length>31){g=[];for(const d of dias){const u=g[g.length-1];if(u&&dom(u.f)===dom(d.f)){u.h=d.f;for(const k of['ok','at','ph'])u[k]+=d[k]}else g.push({...d,h:d.f})}}
+  const m=Math.max(1,...g.map(d=>d.ok+d.at+d.ph)),n=g.length,sel=g.find(d=>d.f<=T.s&&T.s<=d.h)||g.find(d=>d.f<=t&&t<=d.h)||g.reduce((p,d)=>d.ok+d.at+d.ph>p.ok+p.at+p.ph?d:p,g[0]),may=dias.reduce((p,d)=>d.ph>p.ph?d:p,dias[0]);
+  const nom=f=>f===t?'hoy':f===mas(t,1)?'mañana':n>7?'el '+largo(f).replace(',',''):'el '+fmt(f,{weekday:'long'}),txt=d=>[[d.ok,d.ok===1?'cerrado':'cerrados'],[d.at,'sin cerrar'],[d.ph,'por hacer']].filter(x=>x[0]).map(x=>x.join(' ')).join(', ')||'Sin pendientes',nd=d=>d.f===d.h?cap(largo(d.f)):corto(d.f)+' al '+corto(d.h);
+  const ej=(d,i)=>n<=7?(d.f===t?'Hoy':cap(fmt(d.f,{weekday:'short'}).slice(0,3)))+`<small>${+d.f.slice(8)}</small>`:dias.length>31?(i%Math.ceil(n/5)?'':corto(d.f)):d.f===t||i%5===0&&Math.abs(dias.findIndex(q=>q.f===t)-i)>1||i%5===0&&!dias.some(q=>q.f===t)?+d.f.slice(8):'';
+  const seg=(c,v)=>v?`<i class="${c}" style="height:${Math.max(5,v/m*120)}px"></i>`:'';
+  const gra=dias.length<2?'':`<div class="ca"><h2>${ph?'Tu día con más por hacer es '+nom(may.f):at?'Te '+(at===1?'quedó 1':'quedaron '+at)+' sin cerrar':ok?'Todo cerrado':'Periodo despejado'}</h2><p>${dias.length>31?'Pendientes por semana':'Pendientes por día'}</p><div class="gr${n>7?' mu':''}" style="grid-template-columns:repeat(${n},minmax(0,1fr))">${g.map((d,i)=>{const q=d.ok+d.at+d.ph;return `<button data-ds="${d.f}" aria-pressed="${d===sel}" class="${d.f===t?'hoy':''}" aria-label="${nd(d)}: ${txt(d)}" title="${nd(d)}: ${txt(d)}">${n<=14?`<b>${q||''}</b>`:''}<span>${seg('ph',d.ph)}${seg('at',d.at)}${seg('ok',d.ok)}</span><em>${ej(d,i)}</em></button>`}).join('')}</div>
+    <div class="ley"><span><i class="ok"></i>Cerrados</span><span><i class="at"></i>Sin cerrar</span><span><i class="ph"></i>Por hacer</span></div><div class="dsl"><span><b>${nd(sel)}</b>${txt(sel)}</span>${sel.f===sel.h?`<button data-ir="${sel.f}">Ver día</button>`:''}</div></div>`;
+  const tl=Object.entries(ti).sort((x,y)=>y[1].n-x[1].n),tm=tl.length?tl[0][1].n:1;
+  const tip2=tl.length?`<div class="ca"><h2>Por tipo</h2><p>Toca un tipo para ver solo ese</p><div class="tis">${tl.map(([k,v])=>`<button class="ti" data-tk="${k}" aria-pressed="${T.k===k}" aria-label="${TIPO[k]}: ${v.ok} de ${v.n} cerrados">${svgT(k)}<span>${TIPO[k]}</span><span class="tb"><i style="width:${v.n/tm*100}%"><u style="width:${v.ok/v.n*100}%"></u></i></span><b>${v.ok} de ${v.n}</b></button>`).join('')}</div></div>`:'';
+  const lis=[];for(const d of dias)if(d.f<t)for(const x of d.v)if(!hecho(x,d.f))lis.push([x,d.f]);if(a===b&&a>=t)for(const x of dias[0].v)if(!hecho(x,a))lis.push([x,a]);
+  const pe=lis.length?`<h2>${at?'Sin cerrar en este periodo':'Por hacer'}</h2>`+lis.slice(0,4).map(fila).join('')+(lis.length>4?`<button class="esc" data-vl>Ver los ${lis.length} en Lista</button>`:''):'';
+  const h=(falta?avisoCal(falta):avisoCal())+(T.k?`<button class="qf" data-tk="${T.k}">Solo ${TIPO[T.k].toLowerCase()} <span aria-hidden="true">✕</span><span class="oc">Quitar filtro</span></button>`:'')+(tot?gra+tip2+pe:vac('Nada en este periodo',T.k||T.o!=='todos'?'Prueba quitando un filtro.':'Cambia la fecha para ver otros días.')+(T.k?'':''));
+  if($('t-in').dataset.h!==h){$('t-in').innerHTML=h;$('t-in').dataset.h=h}}
+$('t-fi').onclick=e=>{const p=e.target.closest('[data-tp]'),o=e.target.closest('[data-to]');if(p){T.p=p.dataset.tp;T.a=T.s='';if(T.p==='fechas'&&!T.d1){T.d1=hoy();T.d2=mas(hoy(),6)}$('t-d1').value=T.d1;$('t-d2').value=T.d2}else if(o)T.o=o.dataset.to;else return;pintarTab()};
+const mueveT=n=>{const a=T.a||hoy();if(T.p==='mes'){const d=dt(a.slice(0,7)+'-01');d.setMonth(d.getMonth()+n);T.a=iso(d)}else T.a=mas(a,n*(T.p==='dia'?1:7));if(T.a.slice(0,7)===hoy().slice(0,7)&&T.p==='mes'||T.p==='semana'&&dom(T.a)===dom(hoy())||T.a===hoy())T.a='';T.s='';pintarTab()};
+$('t-an').onclick=()=>mueveT(-1);$('t-si').onclick=()=>mueveT(1);$('t-hoy').onclick=()=>{T.a=T.s='';pintarTab()};
+for(const k of['d1','d2'])$('t-'+k).onchange=e=>{if(e.target.value){T[k]=e.target.value;T.s='';pintarTab()}};
+$('t-in').addEventListener('click',e=>{const k=e.target.closest('[data-tk]'),d=e.target.closest('[data-ds]');if(k){T.k=T.k===k.dataset.tk?'':k.dataset.tk;pintarTab()}else if(d){T.s=d.dataset.ds;pintarTab()}else if(e.target.closest('[data-vl]')){lf='sin';ir('lis')}});
 // Próximos avisos: cada pendiente con hora, desde ahora hasta 7 días.
 $('v-re').onclick=async()=>{toast('Reintentando…');for(const x of[...items.values()])if(x.avisoError)await sync(x.id)};
 function sonaran(){const t=hoy(),n=new Date(),o=[];for(let i=0;i<8;i++){const f=mas(t,i);for(const x of del(f))if(x.hora&&!x.avisoError&&!hecho(x,f)){const s=new Date(dt(f,x.hora)-(x.antes||0)*60000);if(s>n)o.push({x,f,s})}}return o.sort((a,b)=>a.s-b.s)}

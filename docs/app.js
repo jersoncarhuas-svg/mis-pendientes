@@ -43,7 +43,7 @@ const sync=id=>enCola(id,async()=>{
   const ref=db.doc('pendientes/'+id),s=await ref.get();if(!s.exists)return;
   const x=s.data(),ini=inicio(x),va=ini&&ini>new Date();
   if(va&&x.eventId&&x.clave===clave(x))return;
-  if(!va&&!x.eventId){if(x.avisoError)await ref.update({avisoError:''});if(x.hora&&!x.hecho)toast('Esa hora ya pasó: este pendiente no tendrá aviso.');return}
+  if(!va&&!x.eventId){if(x.avisoError)await ref.update({avisoError:''});if(x.hora&&!x.hecho&&!mudos.has(id))toast('Esa hora ya pasó: este pendiente no tendrá aviso.');return}
   if(!va&&x.hecho&&dt(x.fecha,x.hora||'00:00')<new Date())return;
   let ev=x.eventId||'';
   try{if(ev){await borrar(ev);ev='';evs.delete(id)}
@@ -51,11 +51,11 @@ const sync=id=>enCola(id,async()=>{
     if(ev)evs.set(id,ev);
     if(!(await ref.get()).exists){if(ev){await borrar(ev);evs.delete(id)}return}
     await ref.update({eventId:ev,clave:ev?clave(x):'',avisoError:''});
-  }catch(e){console.error(e);await ref.update({eventId:ev,clave:'',avisoError:porque(e)}).catch(()=>{});toast('Pendiente guardado, pero sin aviso: '+porque(e)+'.')}
+  }catch(e){console.error(e);await ref.update({eventId:ev,clave:'',avisoError:porque(e)}).catch(()=>{});if(!mudos.has(id))toast('Pendiente guardado, pero sin aviso: '+porque(e)+'.')}
 });
 
-const toca=(x,f)=>{if(!x.repite)return x.fecha===f;if(f<x.fecha)return false;const d=dt(f).getDay();return x.repite==='diario'||(x.repite==='laboral'?d>0&&d<6:d===dt(x.fecha).getDay())};
-const hecho=(x,f)=>x.repite?!!(x.hechos||{})[f]:!!x.hecho;
+const toca=(x,f)=>{if(!x.repite)return x.fecha===f;if(f<x.fecha||(x.hechos||{})[f]==='mov')return false;const d=dt(f).getDay();return x.repite==='diario'||(x.repite==='laboral'?d>0&&d<6:d===dt(x.fecha).getDay())};
+const hecho=(x,f)=>x.repite?!!(x.hechos||{})[f]&&x.hechos[f]!=='mov':!!x.hecho;
 const sig=(x,desde)=>{for(let i=0,f=desde>x.fecha?desde:x.fecha;i<8;i++,f=mas(f,1))if(toca(x,f))return f};
 
 function toast(m,undo){const t=$('toast'),b=t.lastElementChild;t.firstElementChild.textContent=m;b.hidden=!undo;b.onclick=()=>{t.hidden=true;undo&&undo()};t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,undo?8000:5000)}
@@ -76,7 +76,7 @@ const svgT=t=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${I[t]}</sv
 const TICK='<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7"/></svg>';
 const cap=s=>s.replace(/^./,c=>c.toUpperCase()),largo=f=>fmt(f,{weekday:'long',day:'numeric',month:'long'});
 function fila([x,f]){const h=hecho(x,f),t=hoy(),late=!h&&!x.cal&&!x.repite&&x.fecha&&(x.fecha<t||(x.fecha===t&&x.hora&&dt(x.fecha,x.hora)<new Date())),m=[];
-  if(late)m.push('<em>'+(x.fecha<t?'Atrasado, era el '+fmt(x.fecha,{day:'numeric',month:'short'}):'Ya pasó la hora')+'</em>');if(x.hora&&menu!=='cal')m.push(hora(x.hora));if(x.repite)m.push(cap(REP[x.repite]||''));if(!h&&!m.length&&!x.hora)m.push(x.fecha?'Durante el día':'Sin fecha');if(x.cal)m.push('Google Calendar');if(x.avisoError&&!h)m.push('<em>Sin aviso, mira el menú Avisos</em>');if(x.nota)m.push(esc(x.nota.length>60?x.nota.slice(0,60)+'…':x.nota));
+  if(late)m.push('<em>'+(x.fecha<t?'Atrasado, era el '+fmt(x.fecha,{day:'numeric',month:'short'}):'Ya pasó la hora')+'</em>');if(x.hora&&menu!=='cal')m.push(hora(x.hora));if(x.repite)m.push(cap(REP[x.repite]||''));if(!h&&!m.length&&!x.hora)m.push(x.fecha?'Durante el día':'Sin fecha');if(x.cal){const q=marcas.get(x.id.slice(2));m.push(q&&q.a?'Google Calendar, pasado del '+corto(q.fecha):'Google Calendar')}if(x.avisoError&&!h)m.push('<em>Sin aviso, mira el menú Avisos</em>');if(x.orig&&x.orig<x.fecha&&!h)m.push('Pasado del '+corto(x.orig));if(x.nota)m.push(esc(x.nota.length>60?x.nota.slice(0,60)+'…':x.nota));
   return `<div class="it ${h?'done':late?'late':''}" data-i="${esc(x.id)}" data-f="${f}"><div class="in"><div class="ic">${svgT(tipoX(x))}</div><button class="tx" data-e><b>${esc(x.titulo)}</b>${m.length?'<span>'+m.join(' · ')+'</span>':''}</button><button class="ck" data-c aria-pressed="${h}" aria-label="${h?'Volver a pendiente':'Marcar OK'}: ${esc(x.titulo)}"><i>${TICK}</i></button></div></div>`}
 const orden=(a,b)=>(a.fecha||'9').localeCompare(b.fecha||'9')||(a.hora||'99').localeCompare(b.hora||'99')||(a.creado||'').localeCompare(b.creado||'');
 const prox=x=>{let f=sig(x,mas(hoy(),1));for(let i=0;f&&hecho(x,f)&&i<8;i++)f=sig(x,mas(f,1));return f};
@@ -86,18 +86,21 @@ function grupos(){const t=hoy(),all=[...items.values()].sort(orden),c=calGrupos(
   ok:f=>[...all.filter(x=>x.repite?hecho(x,f):x.hecho&&x.hechoEl&&iso(new Date(x.hechoEl))===f),...calHechos(f)].map(x=>[x,f])}}
 // Trabajos de Google Calendar como pendientes. Solo se lee el calendario: el OK se guarda aparte, en 'calendario/'.
 const marcas=new Map(),SEM2=14,esCal=id=>String(id).startsWith('g:'),tipoX=x=>{const k=tipo(x.titulo);return k==='otr'&&x.g&&x.g.url?'reu':k},cuenta=g=>!g.fer&&!g.no&&g.resp!=='declined';
-const deCal=(g,f)=>{const m=marcas.get(g.id);return{id:'g:'+g.id,cal:true,g,titulo:g.titulo,fecha:f,hora:g.hora,repite:'',hecho:!!m,hechoEl:m?m.hechoEl:''}};
+const deCal=(g,f)=>{const m=marcas.get(g.id);return{id:'g:'+g.id,cal:true,g,titulo:g.titulo,fecha:f,hora:g.hora,repite:'',hecho:!!(m&&m.hechoEl),hechoEl:m?m.hechoEl:''}};
 // Un evento con hora cuenta el día en que empieza; uno de todo el día, cada día que dura.
-const calDe=f=>gdel(f).filter(g=>cuenta(g)&&(!g.hora||g.f0===f)).map(g=>deCal(g,f));
+// Los que él pasó a otro día salen solo en el día nuevo; en Google Calendar siguen igual.
+const okCal=k=>!!(marcas.get(k)||{}).hechoEl,pasados=f=>[...marcas].filter(([,m])=>m.a===f).map(([k])=>({...gid(k),base:k}));
+const calDe=f=>[...gdel(f).filter(g=>cuenta(g)&&(!g.hora||g.f0===f)&&!(marcas.get(g.id)||{}).a),...pasados(f)].map(g=>deCal(g,f));
 // De lo que se repite solo sale la próxima vez, y nada si ya toca hoy.
 function calGrupos(){const t=hoy(),h=calDe(t),ya=new Set(h.map(x=>x.g.base)),pen=[];for(let i=1;i<=SEM2;i++)for(const x of calDe(mas(t,i)))if(!x.hecho&&!ya.has(x.g.base)){ya.add(x.g.base);pen.push(x)}return{lev:h.filter(x=>!x.hecho),pen}}
-const calHechos=f=>[...marcas].filter(([,m])=>m.hechoEl&&iso(new Date(m.hechoEl))===f).map(([k,m])=>({id:'g:'+k,cal:true,g:gid(k),titulo:m.titulo,fecha:m.fecha,hora:m.hora,repite:'',hecho:true,hechoEl:m.hechoEl})).sort(orden);
+const calHechos=f=>[...marcas].filter(([,m])=>m.hechoEl&&iso(new Date(m.hechoEl))===f).map(([k,m])=>({id:'g:'+k,cal:true,g:gid(k),titulo:m.titulo,fecha:m.a||m.fecha,hora:m.hora,repite:'',hecho:true,hechoEl:m.hechoEl})).sort(orden);
 function marcarCal(id,f){const k=id.slice(2),v=marcas.get(k),g=gid(k);if(!listo||!db){toast('Tu lista todavía está cargando.');return}if(!v&&!g)return;
-  const ref=db.doc('calendario/'+k),n=v?null:{titulo:g.titulo.slice(0,200),fecha:g.hora?g.f0:f,hora:g.hora,hechoEl:cuandoOk(f)};
-  n?marcas.set(k,n):marcas.delete(k);pintar();escribe('g:'+k,()=>n?ref.set(n):ref.delete()).catch(e=>{console.error(e);v?marcas.set(k,v):marcas.delete(k);pintar();toast('No se guardó. Revisa tu conexión e inténtalo otra vez.')});return !!n}
+  const n=okCal(k)?v.a?{...v,hechoEl:''}:null:{...(v||{titulo:g.titulo.slice(0,200),fecha:g.hora?g.f0:f,hora:g.hora}),hechoEl:cuandoOk(f)};ponMarca(k,n);return !!(n&&n.hechoEl)}
+function ponMarca(k,n){const v=marcas.get(k),ref=db.doc('calendario/'+k);
+  n?marcas.set(k,n):marcas.delete(k);pintar();escribe('g:'+k,()=>n?ref.set(n):ref.delete()).catch(e=>{console.error(e);v?marcas.set(k,v):marcas.delete(k);pintar();toast('No se guardó. Revisa tu conexión e inténtalo otra vez.')})}
 // Copia en este equipo de lo último leído, para que salga apenas abres aunque falte renovar el permiso de Google.
 const cajon=()=>window.NUBE&&NUBE.uid?'calCache:'+NUBE.uid:'';
-function guardaCal(){const k=cajon(),t=dom(hoy());if(k)try{localStorage.setItem(k,JSON.stringify([...sems].filter(([s])=>s>=mas(t,-7)&&s<=mas(t,21))))}catch{}}
+function guardaCal(){const k=cajon(),t=dom(hoy());if(k)try{localStorage.setItem(k,JSON.stringify([...sems].filter(([s])=>s>=mas(t,-35)&&s<=mas(t,21))))}catch{}}
 function abreCal(){const k=cajon();if(k)try{for(const[s,v]of JSON.parse(localStorage.getItem(k)||'[]'))if(!sems.has(s))sems.set(s,v)}catch{}}
 function avisoCal(f){const c=sems.get(dom(f||hoy()));if(gErr){if(!c)return `<div class="cg"><span>No pude traer tu Google Calendar: ${esc(gErr)}.</span><button data-re>Reintentar</button></div>`;
     const d=new Date(c.at);return `<div class="cg"><span>Tu Google Calendar está como a las ${hora(hm(d))}${iso(d)===hoy()?'':' del '+corto(iso(d))}${/renovar/.test(gErr)?'':', '+esc(gErr)}</span><button data-re>Actualizar</button></div>`}
@@ -110,13 +113,13 @@ function barraDia(){const t=hoy(),f=fd||t,b=$('f-tx');b.textContent=f===t?'Hoy, 
 function pintarDia(){const f=fd,t=hoy();traer(f,f);const o=delDia(f),si=o.filter(x=>hecho(x,f)),no=o.filter(x=>!hecho(x,f)),n=no.length,pas=f<t;
   $('fecha').textContent=cap(largo(f));$('frase').textContent=n?(pas?(n===1?'Quedó 1 sin cerrar':'Quedaron '+n+' sin cerrar'):n===1?'Tienes 1 por hacer':'Tienes '+n+' por hacer'):o.length?'Día cerrado':'Nada ese día';
   $('av').textContent=si.length+'/'+o.length;$('arco').style.strokeDashoffset=289*(1-(o.length?si.length/o.length:0));$('sig').hidden=true;foco=null;
-  pon(avisoCal(f)+(n?`<h2>${pas?'Sin cerrar':'Por hacer'}</h2>`+no.map(x=>fila([x,f])).join('')+(pas&&n>1?`<button class="big" data-todo>Marcar los ${n} como OK</button>`:''):'')+(si.length?'<h2>OK</h2>'+si.map(x=>fila([x,f])).join(''):'')+(o.length?'':vac('Sin pendientes','No hay nada para ese día.')))}
+  pon(avisoCal(f)+(n?`<h2>${pas?'Sin cerrar':'Por hacer'}</h2>`+no.map(x=>fila([x,f])).join('')+(pas&&n>1?`<button class="big" data-todo="${f}">Marcar los ${n} como OK</button>`:'')+`<button class="big s" data-mo="${f}">Pasar a otro día</button>`:'')+(si.length?'<h2>OK</h2>'+si.map(x=>fila([x,f])).join(''):'')+(o.length?'':vac('Sin pendientes','No hay nada para ese día.')))}
 const elige=f=>{fd=!f||f===hoy()?'':f;pintar()};
 $('f-an').onclick=()=>elige(mas(fd||hoy(),-1));$('f-si').onclick=()=>elige(mas(fd||hoy(),1));$('f-hoy').onclick=()=>elige('');
 $('f-in').onchange=e=>{const v=e.target.value,i=e.target;i.blur();elige(v&&v>=i.min&&v<=i.max?v:'')};$('f-in').onclick=e=>{try{e.target.showPicker()}catch{}};
 function cerrarDia(f){const no=delDia(f).filter(x=>!hecho(x,f)),mios=no.filter(x=>!x.cal),cal=no.filter(x=>x.cal);if(!listo||!db)return toast('Tu lista todavía está cargando.');
-  const cambia=()=>{mios.forEach(x=>marcar(x.id,f));if(mios.length)salvar();cal.forEach(x=>marcarCal(x.id,f))};cambia();toast(no.length+' marcados como OK',()=>{mios.filter(x=>items.has(x.id)&&hecho(items.get(x.id),f)).forEach(x=>marcar(x.id,f));if(mios.length)salvar();cal.filter(x=>marcas.has(x.id.slice(2))).forEach(x=>marcarCal(x.id,f))})}
-function pintarHoy(){if(!listo){$('frase').textContent='Cargando tu lista';$('fecha').textContent=cap(largo(hoy()));$('hola').textContent='Hola'+NUBE.nombre;$('av').textContent='–';return}const t=hoy();if(fd===t)fd='';barraDia();traer(mas(t,-1),mas(t,SEM2));if(fd){const hr=new Date().getHours();$('hola').textContent=fd<t?'Día pasado':'Día que viene';return pintarDia()}const g=grupos(),ok=g.ok(t),n=g.lev.length,tot=n+ok.length,hr=new Date().getHours(),at=g.lev.filter(([x])=>!x.cal&&!x.repite&&x.fecha<t).length;
+  const cambia=()=>{mios.forEach(x=>marcar(x.id,f));if(mios.length)salvar();cal.forEach(x=>marcarCal(x.id,f))};cambia();toast(no.length+' marcados como OK',()=>{mios.filter(x=>items.has(x.id)&&hecho(items.get(x.id),f)).forEach(x=>marcar(x.id,f));if(mios.length)salvar();cal.filter(x=>okCal(x.id.slice(2))).forEach(x=>marcarCal(x.id,f))})}
+function pintarHoy(){if(!listo){$('frase').textContent='Cargando tu lista';$('fecha').textContent=cap(largo(hoy()));$('hola').textContent='Hola'+NUBE.nombre;$('av').textContent='–';return}const t=hoy();if(fd===t)fd='';barraDia();traer(desdeAuto()<t?desdeAuto():mas(t,-1),mas(t,SEM2));if(fd){const hr=new Date().getHours();$('hola').textContent=fd<t?'Día pasado':'Día que viene';return pintarDia()}const g=grupos(),ok=g.ok(t),n=g.lev.length,tot=n+ok.length,hr=new Date().getHours(),at=g.lev.filter(([x])=>!x.cal&&!x.repite&&x.fecha<t).length;
   $('hola').textContent=hr<12?'Buenos días'+NUBE.nombre:hr<19?'Buenas tardes'+NUBE.nombre:'Buenas noches'+NUBE.nombre;$('fecha').textContent=cap(largo(t));
   $('frase').textContent=!n?(ok.length?'Todo al día':'Hoy estás libre'):n===1?'Te falta 1 por levantar':'Te faltan '+n+' por levantar';
   $('av').textContent=ok.length+'/'+tot;$('arco').style.strokeDashoffset=289*(1-(tot?ok.length/tot:0));
@@ -152,11 +155,11 @@ async function traer(a,b){if(gErr)return;const f=[];for(let s=dom(a);s<=b;s=mas(
   catch(e){console.error(e);gErr=porque(e);if(ERR[e&&e.code]&&!window.NUBE)sems.clear()}
   f.forEach(s=>pidiendo.delete(s));gCar--;pintar()}
 const gdel=f=>{const c=sems.get(dom(f));if(!c)return[];const m=new Set([...evs.values(),D.aviso.eventId,D.aviso.cierreEventId]);return c.ev.filter(x=>x.f0<=f&&x.f1>=f&&!x.mia&&!m.has(x.base)&&!m.has(x.id))};
-const gid=id=>{for(const c of sems.values()){const x=c.ev.find(e=>e.id===id);if(x)return x}};
+const gid=id=>{for(const c of sems.values()){const x=c.ev.find(e=>e.id===id);if(x)return x}const m=marcas.get(id);if(m)return{id,base:id,titulo:m.titulo,hora:m.hora,fin:'',f0:m.fecha,f1:m.fecha,fer:false,no:false,resp:'',lugar:'',url:'',link:''}};
 // Un día completo: pendientes y reuniones con la misma forma. h vacía = todo el día.
-const todo=f=>[...gdel(f).map(g=>({g,t:g.titulo,h:g.f0===f?g.hora:g.hora?'00:00':'',fin:g.hora?(g.f1===f?g.fin==='00:00'?'24:00':g.fin:'24:00'):'',c:g.fer?'x-f':marcas.has(g.id)?'x-ok':g.resp==='declined'?'x-n':g.resp==='needsAction'||g.resp==='tentative'?'x-i':'x-g'})),...del(f).map(x=>({x,t:x.titulo,h:x.hora||'',c:hecho(x,f)?'x-ok':'x-p'}))].sort((a,b)=>a.h.localeCompare(b.h)||(a.g&&a.g.fer?0:a.x?1:2)-(b.g&&b.g.fer?0:b.x?1:2));
+const todo=f=>[...gdel(f).map(g=>({g,t:g.titulo,h:g.f0===f?g.hora:g.hora?'00:00':'',fin:g.hora?(g.f1===f?g.fin==='00:00'?'24:00':g.fin:'24:00'):'',c:g.fer?'x-f':okCal(g.id)?'x-ok':g.resp==='declined'?'x-n':g.resp==='needsAction'||g.resp==='tentative'?'x-i':'x-g'})),...pasados(f).map(g=>({g,t:g.titulo,h:g.hora,fin:'',c:okCal(g.id)?'x-ok':'x-p'})),...del(f).map(x=>({x,t:x.titulo,h:x.hora||'',c:hecho(x,f)?'x-ok':'x-p'}))].sort((a,b)=>a.h.localeCompare(b.h)||(a.g&&a.g.fer?0:a.x?1:2)-(b.g&&b.g.fer?0:b.x?1:2));
 const ficha=(o,st,pre)=>`<button class="cp ${o.c}" ${o.g?'data-g':'data-ed'}="${esc((o.g||o.x).id)}" title="${esc((o.h?hora(o.h)+', ':'')+o.t)}"${st?` style="${st}"`:''}>${pre&&o.h?hora(o.h)+' ':''}${esc(o.t)}</button>`;
-const reu=o=>{const g=o.g;return `<button class="re ${o.c}" data-g="${esc(g.id)}"><b>${esc(g.titulo)}</b><span>${g.fer?'Feriado o celebración':(g.hora&&g.f0===g.f1?'Hasta las '+hora(g.fin)+' · ':'')+(o.c==='x-ok'?'OK':o.c==='x-i'?'Sin confirmar':o.c==='x-n'?'La rechazaste':'Google Calendar')}</span></button>`};
+const reu=o=>{const g=o.g;return `<button class="re ${o.c}" data-g="${esc(g.id)}"><b>${esc(g.titulo)}</b><span>${g.fer?'Feriado o celebración':(g.fin&&o.c!=='x-p'&&g.f0===g.f1?'Hasta las '+hora(g.fin)+' · ':'')+(o.c==='x-ok'?'OK':o.c==='x-p'?'Pasado a este día':o.c==='x-i'?'Sin confirmar':o.c==='x-n'?'La rechazaste':'Google Calendar')}</span></button>`};
 function lista(f,ahora){const o=todo(f),ah=hm(new Date()),l=x=>x.g?reu(x):fila([x.x,f]);let h='',puesto=!ahora,sin=o.filter(x=>!x.h),con=o.filter(x=>x.h);
   if(sin.length)h+=(ahora||cv==='dia'?'<h2>Todo el día</h2>':'')+sin.map(l).join('');const linea=`<div class="aho">Ahora, ${hora(ah)}</div>`;if(sin.length&&con.length&&cv==='dia')h+='<h2>Por hora</h2>';
   for(const x of con){if(!puesto&&x.h>ah){h+=linea;puesto=true}const[q,...z]=hora(x.h).split(/\s/);h+=`<div class="ho"><time>${q}<small>${z.join(' ')}</small></time>${l(x)}</div>`}
@@ -189,9 +192,53 @@ function pintarCal(){const t=hoy();if(!dia)dia=t;mesv=dia.slice(0,7);let a,b,h='
   else{let l='';for(let i=0;i<14;i++){const f=mas(a,i),x=lista(f,f===t);if(x)l+=`<h2>${nomDia(f)}</h2>`+x}h+=`<div class="cl">${l||vac('Agenda libre','No hay nada en estas dos semanas.')}</div>`}
   if(cv==='mes'||cv==='semana')h+='<div class="le"><span><i class="x-p"></i>Tu pendiente</span><span><i class="x-ok"></i>Pendiente OK</span><span><i class="x-g"></i>Reunión</span><span><i class="x-i"></i>Reunión sin confirmar</span><span><i class="x-f"></i>Feriado</span></div>';
   pon(h)}
-function verReu(id){const g=gid(id);if(!g)return;$('g-t').textContent=g.titulo;const cu=g.hora?(g.f0===g.f1?cap(largo(g.f0))+', de '+hora(g.hora)+' a '+hora(g.fin):'Desde '+largo(g.f0)+', '+hora(g.hora)+', hasta '+largo(g.f1)+', '+hora(g.fin)):cap(largo(g.f0))+(g.f1>g.f0?' al '+largo(g.f1):', todo el día');
-  const hc=marcas.has(id);$('g-d').innerHTML=`<p>${cu}</p>${g.lugar?`<p style="color:var(--soft)">${esc(g.lugar)}</p>`:''}${cuenta(g)?`<button class="big" data-mk="${esc(id)}">${hc?'Volver a pendiente':'Marcar OK'}</button>`:''}${g.url?`<a class="big s" target="_blank" rel="noopener noreferrer" href="${esc(g.url)}">Entrar a la reunión</a>`:''}${g.link?`<a class="big s" target="_blank" rel="noopener noreferrer" href="${esc(g.link)}">Abrir en Google Calendar</a>`:''}`;abre('d-ev')}
-$('g-d').onclick=e=>{const b=e.target.closest('[data-mk]');if(b){const g=gid(b.dataset.mk);$('d-ev').close();if(g)alternar('g:'+g.id,g.f0>hoy()?g.f0:g.f1<hoy()?g.f1:hoy())}};
+function verReu(id){const g=gid(id);if(!g)return;$('g-t').textContent=g.titulo;const cu=g.hora?(g.f0===g.f1?cap(largo(g.f0))+(g.fin?', de '+hora(g.hora)+' a '+hora(g.fin):', '+hora(g.hora)):'Desde '+largo(g.f0)+', '+hora(g.hora)+', hasta '+largo(g.f1)+', '+hora(g.fin)):cap(largo(g.f0))+(g.f1>g.f0?' al '+largo(g.f1):', todo el día');
+  const hc=okCal(id),mm=marcas.get(id)||{};$('g-d').innerHTML=`<p>${cu}</p>${mm.a?`<p>En tu lista lo pasaste al ${largo(mm.a)}.</p>`:''}${g.lugar?`<p style="color:var(--soft)">${esc(g.lugar)}</p>`:''}${cuenta(g)?`<button class="big" data-mk="${esc(id)}">${hc?'Volver a pendiente':'Marcar OK'}</button>${hc?'':`<button class="big" data-mo1="${esc(id)}">Pasar a otro día</button>`}`:''}${g.url?`<a class="big s" target="_blank" rel="noopener noreferrer" href="${esc(g.url)}">Entrar a la reunión</a>`:''}${g.link?`<a class="big s" target="_blank" rel="noopener noreferrer" href="${esc(g.link)}">Abrir en Google Calendar</a>`:''}`;abre('d-ev')}
+const diaDe=g=>(marcas.get(g.id)||{}).a||(g.f0>hoy()?g.f0:g.f1<hoy()?g.f1:hoy());
+$('g-d').onclick=e=>{const b=e.target.closest('[data-mk],[data-mo1]');if(b){const g=gid(b.dataset.mk||b.dataset.mo1);$('d-ev').close();if(!g)return;const f=diaDe(g);b.dataset.mk?alternar('g:'+g.id,f):abreMover([deCal(g,f)],f)}};
+const marcaDe=(g,m,o)=>({titulo:g.titulo.slice(0,200),fecha:o,hora:g.hora,hechoEl:'',b:(m&&m.b)||g.base});
+const copia=(y,de,a)=>({titulo:y.titulo,fecha:a,hora:y.hora||'',repite:'',antes:y.antes||0,nota:y.nota||'',hecho:false,hechoEl:'',hechos:{},pospuesto:0,creado:new Date().toISOString(),orig:de,serie:y.id});
+// Una rutina que ya toca ese día no se duplica.
+function yaToca(x,a){if(x.cal){const k=x.id.slice(2),b=(marcas.get(k)||{}).b||x.g.base;return calDe(a).some(y=>y.g.base===b||y.id===x.id)}if(x.repite)return toca(x,a);const s=x.serie&&items.get(x.serie);return!!(s&&s.repite&&toca(s,a))}
+// Lo que no se cerró pasa solo a hoy, desde el 31 de diciembre. Antes de escribir mira lo último guardado, por si se cerró en otro equipo.
+const AUTO='2026-12-31',mudos=new Set(),callar=id=>{mudos.add(id);setTimeout(()=>mudos.delete(id),20000)},desdeAuto=()=>{const m=mas(hoy(),-14);return m>AUTO?m:AUTO};let srvP=false,srvM=false,pasando=false,espera=0;
+async function pasaAuto(){const t=hoy(),xs=[];if(pasando||!srvP||!srvM||!db||document.hidden||navigator.onLine===false||pend.size||Date.now()<espera)return;
+  for(let f=mas(t,-90)>AUTO?mas(t,-90):AUTO;f<t;f=mas(f,1)){for(const x of del(f))if(!hecho(x,f)&&!yaToca(x,t))xs.push([x,f]);if(sems.has(dom(f))&&sems.has(dom(t)))for(const x of calDe(f))if(!x.hecho&&!yaToca(x,t))xs.push([x,f])}
+  if(!xs.length)return;pasando=true;let n=0;
+  try{for(const[x,f]of xs){
+    if(x.cal){const k=x.id.slice(2),ref=db.doc('calendario/'+k),s=await ref.get(),m=s.exists?s.data():null;if(m&&(m.hechoEl||(m.a||'')>=t))continue;await ref.set({...marcaDe(x.g,m,m?m.fecha:x.g.hora?x.g.f0:f),a:t})}
+    else{const ref=db.doc('pendientes/'+x.id),s=await ref.get();if(!s.exists)continue;const y=s.data();callar(x.id);
+      if(y.repite){if((y.hechos||{})[f])continue;const id=x.id+'-'+f;callar(id);await db.doc('pendientes/'+id).set({...copia({...y,id:x.id},f,t),eventId:'',clave:'',avisoError:''});await ref.update({hechos:{...y.hechos,[f]:'mov'}});if(y.hora)sync(id)}
+      else{if(y.hecho||y.fecha!==f)continue;await ref.update({fecha:t,orig:y.orig||f,pospuesto:0});if(y.hora)sync(x.id)}}
+    n++}}catch(e){console.error(e);espera=Date.now()+600000}
+  pasando=false;pintar();if(n)toast(n===1?'1 pendiente sin cerrar pasó a hoy':n+' pendientes sin cerrar pasaron a hoy')}
+// Pasar pendientes de un día a otro. Lo de Google Calendar cambia de día solo en esta app.
+function mover(xs,de,a){if(!listo||!db){toast('Tu lista todavía está cargando.');return}const v=new Map(),mc=new Map();let n=0,rut=0;
+  for(const x of xs){if(x.cal){const k=x.id.slice(2),m=marcas.get(k),g=gid(k);if(!g)continue;if(yaToca(x,a)){rut++;continue}
+      mc.set(k,m);const o=m?m.fecha:g.hora?g.f0:de,q=marcaDe(g,m,o);ponMarca(k,a===o?null:{...q,a});n++}
+    else{const y=items.get(x.id);if(!y)continue;if(y.repite){if(yaToca(y,a)){rut++;continue}const id=y.id+'-'+de;v.set(y.id,y);v.set(id,items.get(id)||null);items.set(id,ajusta({id,...copia(y,de,a)}));cambiar(y.id,{hechos:{...y.hechos,[de]:'mov'}})}else{if(yaToca(y,a)){rut++;continue}v.set(y.id,y);cambiar(y.id,{fecha:a,orig:y.orig||y.fecha||''})}n++}}
+  for(const id of v.keys())callar(id);if(v.size&&!salvar())return;const d=a===hoy()?'hoy':a===mas(hoy(),1)?'mañana':'el '+largo(a),r=rut?(rut===1?'1 rutina ya toca':rut+' rutinas ya tocan')+' ese día: ciérrala'+(rut===1?'':'s')+' aquí.':'';
+  toast(n?(n===1?'1 pendiente pasado':n+' pendientes pasados')+(' a '+d).replace(' a el ',' al ')+'. '+r:r,n?()=>{for(const[id,y]of v)y?items.set(id,y):items.delete(id);if(v.size)salvar();for(const[k,m]of mc)ponMarca(k,m)}:null)}
+let mv=null;
+function abreMover(xs,de){if(!xs.length)return;const t=hoy();mv={xs,de};$('m-l').innerHTML=xs.map((x,i)=>`<label><input type="checkbox" value="${i}" checked><span>${esc(x.titulo)}${x.hora?`<small>${hora(x.hora)}</small>`:''}</span></label>`).join('');
+  $('m-f').min=t;$('m-f').value=de<t?t:mas(de,1);chips();abre('d-mov')}
+const chips=()=>{const v=$('m-f').value;$('m-h').setAttribute('aria-pressed',v===hoy());$('m-m').setAttribute('aria-pressed',v===mas(hoy(),1))};
+$('m-h').onclick=()=>{$('m-f').value=hoy();chips()};$('m-m').onclick=()=>{$('m-f').value=mas(hoy(),1);chips()};$('m-f').onchange=chips;
+$('f-mov').onsubmit=e=>{e.preventDefault();const a=$('m-f').value,xs=[...document.querySelectorAll('#m-l input:checked')].map(i=>mv.xs[i.value]);if(!a)return $('m-f').focus();if(!xs.length)return toast('Elige al menos un pendiente.');$('d-mov').close();if(a===mv.de)return toast('Ya está en ese día.');mover(xs,mv.de,a)};
+// Hoja «Pendientes por fecha»: una tarjeta por día, desde el 30 de diciembre.
+const INI='2026-12-30',abto=new Map(),llano=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');let lf='todos',viejos=false;
+function pintarLis(){const t=hoy(),ini=INI>mas(t,-30)?INI:mas(t,-30),fin=mas(t,SEM2),q=llano($('l-q').value.trim());traer(ini,fin);let at=0,hy=0,ce=0,oc=0,h='';
+  const vale=(x,f)=>(lf==='todos'||(lf==='cerrados')===hecho(x,f))&&(!q||llano(x.titulo+' '+(x.nota||'')).includes(q));
+  const carta=(f,o,nom)=>{const si=o.filter(x=>hecho(x,f)).length,n=o.length-si,pas=f<t&&nom!=='Sin fecha',ve=o.filter(x=>vale(x,f)),fil=q||lf!=='todos';if(fil&&!ve.length)return'';if(!o.length&&pas)return'';
+    if(pas&&!n&&!fil&&!viejos&&f<mas(t,-7)){oc++;return''}
+    const k=nom||f,ab=fil||(abto.has(k)?abto.get(k):f===t||(pas&&n>0)),ti=nom||cap(fmt(f,{weekday:'long',day:'numeric',month:'short'}))+(f===t?', hoy':f===mas(t,-1)?', ayer':f===mas(t,1)?', mañana':'');
+    return `<details class="di" data-k="${k}"${ab?' open':''}><summary><span>${ti}</span><em class="${!n?'si':pas?'no':''}">${!o.length?'Sin pendientes':n?n+(pas?' sin cerrar':' por hacer'):'Todo cerrado'}</em></summary>${o.length&&!nom?`<div class="av"><i style="width:${si/o.length*100}%"></i></div><p>${si} de ${o.length} cerrados</p>`:''}${ve.map(x=>fila([x,f])).join('')||'<p>Nada para este día.</p>'}${n&&!fil?`<div class="ac">${f<=t&&!nom?`<button data-todo="${f}">Cerrar todo</button>`:''}${pas?`<button data-mh="${f}">Pasar a hoy</button>`:''}<button data-mo="${nom?'':f}">Pasar a otro día</button></div>`:''}</details>`};
+  for(let f=ini;f<=fin;f=mas(f,1)){const o=delDia(f),si=o.filter(x=>hecho(x,f)).length;ce+=si;if(f<t)at+=o.length-si;if(f===t)hy=o.length-si;h+=carta(f,o)}
+  const sf=[...items.values()].filter(x=>!x.fecha&&!x.repite&&!x.hecho);if(sf.length)h+=carta(t,sf,'Sin fecha');
+  $('l1').textContent=at;$('l2').textContent=hy;$('l3').textContent=ce;document.querySelectorAll('[data-lf]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.lf===lf));
+  h=avisoCal()+(oc?`<button class="esc" data-vj>Ver ${oc===1?'1 día cerrado anterior':oc+' días cerrados anteriores'}</button>`:'')+(h||'<div class="cg">No hay pendientes con ese filtro.</div>');
+  if($('l-lis').dataset.h!==h){$('l-lis').innerHTML=h;$('l-lis').dataset.h=h}}
+$('l-q').oninput=()=>pintarLis();$('l-fi').onclick=e=>{const b=e.target.closest('[data-lf]');if(b){lf=b.dataset.lf;pintarLis()}};
 const hechosEn=f=>[...[...items.values()].filter(x=>x.repite?hecho(x,f):x.hecho&&x.hechoEl&&iso(new Date(x.hechoEl))===f),...calHechos(f)];
 const barras=(v,sub)=>{const m=Math.max(1,...v.map(x=>x.n));return `<div class="ba">${v.map(x=>`<button data-ir="${x.f}" class="${x.f===hoy()?'hoy':''}" aria-label="${largo(x.f)}: ${x.n} ${sub}"><b>${x.n}</b><i style="height:${x.n?Math.max(6,x.n/m*112):0}px"></i>${x.f===hoy()?'Hoy':cap(fmt(x.f,{weekday:'short'}).slice(0,3))}</button>`).join('')}</div>`};
 function pintarTab(){const t=hoy();traer(t,mas(t,SEM2));const g=grupos(),pas=[...Array(7)].map((_,i)=>{const f=mas(t,i-6);return{f,n:hechosEn(f).length}}),fut=[...Array(7)].map((_,i)=>{const f=mas(t,i);return{f,n:[...del(f),...calDe(f)].filter(x=>!hecho(x,f)).length}}),at=g.lev.filter(([x])=>!x.cal&&!x.repite&&x.fecha<t),s=v=>v.reduce((a,x)=>a+x.n,0);
@@ -210,10 +257,10 @@ function pintarAvi(){const er=[...items.values()].filter(x=>x.avisoError&&!x.hec
   $('v-res').textContent=(o.length?(o.length===1?'1 aviso programado':o.length+' avisos programados')+' en los próximos 7 días.':'No hay avisos programados.')+(sh?` ${sh} ${sh>1?'pendientes no tienen':'pendiente no tiene'} hora y solo ${sh>1?'salen':'sale'} en el resumen.`:'');
   $('v-prox').innerHTML=o.slice(0,5).map(({x,s})=>{const f=iso(s);return `<button class="pr" data-ed="${esc(x.id)}"><span class="ic">${icono(x.titulo)}</span><span><b>${esc(x.titulo)}</b><span>${f===t?'Hoy':f===mas(t,1)?'Mañana':cap(fmt(f,{weekday:'long',day:'numeric'}))}, ${hm(s)}${x.antes?' ('+(x.antes===60?'1 hora':x.antes+' min')+' antes)':''}</span></span></button>`}).join('')||'<p style="color:var(--soft);padding:12px 0">Ponle hora a un pendiente y te aviso.</p>'}
 const enDia=()=>menu==='cal'&&cv==='dia'&&dia>hoy()?dia:menu==='hoy'&&fd>hoy()?fd:'';
-function pintar(){for(const m of['hoy','cal','tab','avi']){$('h-'+m).hidden=m!==menu;if($('p-'+m))$('p-'+m).hidden=m!==menu}
-  document.body.classList.toggle('cal',menu==='cal');$('lista').hidden=$('b-tec').hidden=menu==='tab'||menu==='avi';if(menu==='hoy'&&fd&&fd<hoy())$('b-tec').hidden=true;$('b-tec').lastElementChild.textContent=enDia()?'Escribir uno para el '+fmt(enDia(),{weekday:'long',day:'numeric'}):'Escribir un pendiente';
+function pintar(){if(listo)setTimeout(pasaAuto);for(const m of['hoy','lis','cal','tab','avi']){$('h-'+m).hidden=m!==menu;if($('p-'+m))$('p-'+m).hidden=m!==menu}
+  document.body.classList.toggle('cal',menu==='cal');$('lista').hidden=$('b-tec').hidden=menu==='tab'||menu==='avi'||menu==='lis';if(menu==='hoy'&&fd&&fd<hoy())$('b-tec').hidden=true;$('b-tec').lastElementChild.textContent=enDia()?'Escribir uno para el '+fmt(enDia(),{weekday:'long',day:'numeric'}):'Escribir un pendiente';
   document.querySelectorAll('[data-m]').forEach(b=>b.dataset.m===menu?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
-  if(!listo&&menu!=='hoy')return;({hoy:pintarHoy,cal:pintarCal,tab:pintarTab,avi:pintarAvi})[menu]()}
+  if(!listo&&menu!=='hoy')return;({hoy:pintarHoy,lis:pintarLis,cal:pintarCal,tab:pintarTab,avi:pintarAvi})[menu]()}
 const ir=m=>{menu=m;fd='';pintar();scrollTo(0,0)};
 document.querySelector('.dock').onclick=e=>{const b=e.target.closest('[data-m]');if(!b)return;if(b.dataset.m==='cal'){dia=hoy();if(window.NUBE)gErr=''}ir(b.dataset.m);if(menu==='cal')alHoy()};
 const verDia=f=>{dia=f;cv='dia';pintar();scrollTo(0,0)};
@@ -230,30 +277,31 @@ document.querySelector('.seg').onclick=e=>{const b=e.target.closest('button');if
 $('s3').onclick=()=>foco&&alternar(foco[0].id,foco[1]);
 // Deslizar a la derecha también marca OK.
 let sw=null,movio=false;
-for(const L of['lista','p-tab'])$(L).addEventListener('pointerdown',e=>{movio=false;const r=e.target.closest('.it:not(.done)');sw=r?{r,n:r.firstElementChild,x:e.clientX,d:0}:null});
+for(const L of['lista','p-tab','l-lis'])$(L).addEventListener('pointerdown',e=>{movio=false;const r=e.target.closest('.it:not(.done)');sw=r?{r,n:r.firstElementChild,x:e.clientX,d:0}:null});
 addEventListener('pointermove',e=>{if(!sw)return;const d=Math.max(0,e.clientX-sw.x);if(d>10)movio=true;sw.d=d;if(movio){sw.r.classList.add('mv');sw.n.style.transition='none';sw.n.style.transform=`translateX(${d}px)`}});
 const suelta=e=>{if(!sw)return;const s=sw;sw=null;s.n.style.transition='';s.n.style.transform='';setTimeout(()=>s.r.classList.remove('mv'),200);if(e.type==='pointerup'&&movio&&s.d>90)alternar(s.r.dataset.i,s.r.dataset.f)};
 addEventListener('pointerup',suelta);addEventListener('pointercancel',suelta);
 const editar=id=>{const x=items.get(id);if(!x)return;editId=x.id;$('e-titulo').value=x.titulo;$('e-fecha').value=x.fecha||'';$('e-hora').value=x.hora||'';$('e-antes').value=String(x.antes||0);$('e-rep').value=x.repite||'';$('e-nota').value=x.nota||'';abre('d-ed')};
 $('v-prox').onclick=e=>{const b=e.target.closest('[data-ed]');if(b)editar(b.dataset.ed)};
-$('lista').onclick=$('p-tab').onclick=e=>{if(movio)return;const q=e.target.closest('[data-ir]');if(q){dia=q.dataset.ir;cv='dia';return ir('cal')}if(e.target.closest('[data-ay]')){elige(mas(hoy(),-1));return scrollTo(0,0)}if(e.target.closest('[data-todo]'))return cerrarDia(fd);if(e.target.closest('[data-re]')){gErr='';forzar=true;return pintar()}if(menu==='cal'){const d=e.target.closest('[data-d]'),g=e.target.closest('[data-g]'),p=e.target.closest('[data-ed]');if(d&&chico()&&cv==='mes')return verDia(d.dataset.d);if(g)return verReu(g.dataset.g);if(p)return editar(p.dataset.ed);if(d)return verDia(d.dataset.d)}const r=e.target.closest('.it');if(!r)return;if(e.target.closest('[data-c]'))return alternar(r.dataset.i,r.dataset.f);if(!e.target.closest('[data-e]'))return;
+$('lista').onclick=$('p-tab').onclick=$('l-lis').onclick=e=>{if(movio)return;const su=e.target.closest('summary');if(su){const d=su.parentNode;abto.set(d.dataset.k,!d.open);return}if(e.target.closest('[data-vj]')){viejos=true;return pintar()}const mh=e.target.closest('[data-mh]'),mo=e.target.closest('[data-mo]');if(mh)return mover(delDia(mh.dataset.mh).filter(x=>!hecho(x,mh.dataset.mh)),mh.dataset.mh,hoy());if(mo){const f=mo.dataset.mo;return abreMover(f?delDia(f).filter(x=>!hecho(x,f)):[...items.values()].filter(x=>!x.fecha&&!x.repite&&!x.hecho),f)}const q=e.target.closest('[data-ir]');if(q){dia=q.dataset.ir;cv='dia';return ir('cal')}if(e.target.closest('[data-ay]')){elige(mas(hoy(),-1));return scrollTo(0,0)}const to=e.target.closest('[data-todo]');if(to)return cerrarDia(to.dataset.todo);if(e.target.closest('[data-re]')){gErr='';forzar=true;return pintar()}if(menu==='cal'){const d=e.target.closest('[data-d]'),g=e.target.closest('[data-g]'),p=e.target.closest('[data-ed]');if(d&&chico()&&cv==='mes')return verDia(d.dataset.d);if(g)return verReu(g.dataset.g);if(p)return editar(p.dataset.ed);if(d)return verDia(d.dataset.d)}const r=e.target.closest('.it');if(!r)return;if(e.target.closest('[data-c]'))return alternar(r.dataset.i,r.dataset.f);if(!e.target.closest('[data-e]'))return;
   esCal(r.dataset.i)?gid(r.dataset.i.slice(2))?verReu(r.dataset.i.slice(2)):toast('Este trabajo está en tu Google Calendar.'):editar(r.dataset.i)};
 $('f-ed').onsubmit=e=>{e.preventDefault();const h=$('e-hora').value,r=$('e-rep').value,titulo=$('e-titulo').value.trim();if(!titulo)return;
-  cambiar(editId,{titulo,fecha:$('e-fecha').value||(h||r?hoy():''),hora:h,antes:+$('e-antes').value,repite:r,nota:$('e-nota').value.trim()});$('d-ed').close();if(salvar())toast('Cambios guardados')};
+  const fn=$('e-fecha').value||(h||r?hoy():''),ea=items.get(editId);
+  cambiar(editId,{titulo,fecha:fn,...(ea&&ea.orig&&ea.fecha!==fn?{orig:''}:{}),hora:h,antes:+$('e-antes').value,repite:r,nota:$('e-nota').value.trim()});$('d-ed').close();if(salvar())toast('Cambios guardados')};
 $('e-del').onclick=()=>{$('d-ed').close();eliminar(editId)};
 const cuando=x=>[x.fecha?(x.fecha===hoy()?'hoy':x.fecha===mas(hoy(),1)?'mañana':fmt(x.fecha,{weekday:'long',day:'numeric',month:'long'})):'sin fecha',x.hora&&hora(x.hora),REP[x.repite]].filter(Boolean).join(', ');
 function agendar0(txt,r,enDia){const antes=new Map(),hechas=[],delCal=[];
   for(const a of r.acciones){
     if(a.tipo==='crear'){const id=nuevoId(),{tipo,...c}=a;if(enDia&&c.fecha===hoy()&&!/\bhoy\b/i.test(txt))c.fecha=enDia;antes.set(id,null);items.set(id,ajusta({id,nota:'',hecho:false,hechoEl:'',hechos:{},pospuesto:0,creado:new Date().toISOString(),...c}));
       const x=items.get(id);hechas.push([x.titulo,cap(cuando(x))+(x.hora&&!x.repite&&dt(x.fecha,x.hora)<=new Date()?'. Esa hora ya pasó, no sonará':'')])}
-    else if(esCal(a.id)){const g=gid(a.id.slice(2));if(a.tipo==='ok'){if(!marcas.has(g.id)&&marcarCal(a.id,g.f0>hoy()?g.f0:hoy()))delCal.push(a.id);hechas.push([g.titulo,'Marcado como OK'])}else hechas.push([g.titulo,'Es de tu Google Calendar. Cámbialo allí y aquí se actualiza'])}
+    else if(esCal(a.id)){const g=gid(a.id.slice(2));if(a.tipo==='ok'){if(!okCal(g.id)&&marcarCal(a.id,diaDe(g)))delCal.push(a.id);hechas.push([g.titulo,'Marcado como OK'])}else hechas.push([g.titulo,'Es de tu Google Calendar. Cámbialo allí y aquí se actualiza'])}
     else{const x=items.get(a.id);if(!antes.has(a.id))antes.set(a.id,x);
       if(a.tipo==='ok'){const f=x.repite&&!toca(x,hoy())?prox(x):hoy();if(f&&!hecho(x,f))marcar(a.id,f);hechas.push([x.titulo,'Marcado como OK'])}
       else{const{tipo,id,...c}=a;if(!x.fecha&&!c.fecha)c.fecha=hoy();cambiar(id,c);hechas.push([x.titulo,'Cambiado a '+cuando(items.get(id))])}}}
   for(const d of r.dudas)hechas.push([d,'No lo encontré en tu lista']);
   if(antes.size&&!salvar())return;$('txt').value='';
   $('r-t').textContent=!hechas.length?'No te entendí':antes.size?'Listo, agendado':delCal.length?'Listo':hechas.length>r.dudas.length?'Míralo en tu calendario':'No lo encontré';$('r-l').innerHTML=hechas.length?hechas.map(([a,b])=>`<div class="li"><div class="ic">${icono(a)}</div><div><b>${esc(a)}</b><span>${esc(b)}</span></div></div>`).join(''):'<p>Prueba así: mañana a las 10 llamar al proveedor.</p>';
-  $('r-d').hidden=!antes.size&&!delCal.length;$('r-d').onclick=()=>{for(const i of delCal)if(marcas.has(i.slice(2)))marcarCal(i);for(const[id,x]of antes)x?items.set(id,x):items.delete(id);$('d-res').close();if(salvar())toast('Deshecho')};abre('d-res')}
+  $('r-d').hidden=!antes.size&&!delCal.length;$('r-d').onclick=()=>{for(const i of delCal)if(okCal(i.slice(2)))marcarCal(i);for(const[id,x]of antes)x?items.set(id,x):items.delete(id);$('d-res').close();if(salvar())toast('Deshecho')};abre('d-res')}
 document.querySelector('.ond').innerHTML=[...Array(13)].map((_,i)=>`<i style="animation-delay:${-(i*37%90)/100}s;animation-duration:${.5+(i*53%50)/100}s"></i>`).join('');
 $('b-mic').onclick=()=>hablar();
 // Micrófono del navegador (Chrome o Edge en PC y Android). En iPhone y iPad se usa el del teclado.
@@ -313,10 +361,10 @@ setInterval(pintar,60000);document.addEventListener('visibilitychange',()=>{if(d
   if(!db){clearTimeout(lento);$('frase').textContent='Falta iniciar sesión';return nota('Abre esta página con tu cuenta de Claude para ver y guardar tus pendientes.')}
   const cae=e=>{clearTimeout(lento);console.error(e);listo=false;nota('Se perdió la conexión con tu lista. Cierra y vuelve a abrir la página.')};
   abreCal();let barrido=false;db.collection('calendario').limit(1000).onSnapshot(s=>{const n=new Map();for(const d of s.docs)n.set(d.id,d.data());for(const p of pend.keys())if(esCal(p)){const k=p.slice(2);marcas.has(k)?n.set(k,marcas.get(k)):n.delete(k)}
-    marcas.clear();for(const[k,m]of n)marcas.set(k,m);
-    if(!barrido&&!s.metadata.fromCache){barrido=true;const l=mas(hoy(),-100);for(const[k,m]of n)if(m.hechoEl&&iso(new Date(m.hechoEl))<l)db.doc('calendario/'+k).delete().catch(()=>{})}pintar()},e=>console.error(e));
+    srvM=srvM||!s.metadata.fromCache;marcas.clear();for(const[k,m]of n)marcas.set(k,m);
+    if(!barrido&&!s.metadata.fromCache){barrido=true;const l=mas(hoy(),-100);for(const[k,m]of n)if(m.hechoEl?iso(new Date(m.hechoEl))<l:(m.a||'')<l)db.doc('calendario/'+k).delete().catch(()=>{})}pintar()},e=>console.error(e));
   db.collection('pendientes').limit(1000).onSnapshot(s=>{const n=new Map();for(const d of s.docs){const x={...d.data(),id:d.id};n.set(d.id,x);if(x.eventId)evs.set(d.id,x.eventId)}
     for(const id of pend.keys())items.has(id)?n.set(id,items.get(id)):n.delete(id);
-    base=n;items=new Map(n);if(!s.metadata.fromCache){clearTimeout(lento);nota('');listo=true}else if(s.docs.length)listo=true;pintar()},cae);
+    base=n;items=new Map(n);if(!s.metadata.fromCache){clearTimeout(lento);nota('');listo=srvP=true}else if(s.docs.length)listo=true;pintar()},cae);
   db.doc('ajustes/aviso').onSnapshot(s=>{if(s.metadata.fromCache&&!s.exists)return;avisoListo=true;D.aviso=s.exists?s.data():{activo:false,hora:'08:00'};if(!$('p-avi').contains(document.activeElement))verA()},cae)})();
 }

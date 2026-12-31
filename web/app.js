@@ -76,7 +76,7 @@ const svgT=t=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${I[t]}</sv
 const TICK='<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7"/></svg>';
 const cap=s=>s.replace(/^./,c=>c.toUpperCase()),largo=f=>fmt(f,{weekday:'long',day:'numeric',month:'long'});
 function fila([x,f]){const h=hecho(x,f),t=hoy(),late=!h&&!x.cal&&!x.repite&&x.fecha&&(x.fecha<t||(x.fecha===t&&x.hora&&dt(x.fecha,x.hora)<new Date())),m=[];
-  if(late)m.push('<em>'+(x.fecha<t?'Atrasado, era el '+fmt(x.fecha,{day:'numeric',month:'short'}):'Ya pasó la hora')+'</em>');if(x.hora&&menu!=='cal')m.push(hora(x.hora));if(x.repite)m.push(cap(REP[x.repite]||''));if(!h&&!m.length&&!x.hora)m.push(x.fecha?'Durante el día':'Sin fecha');if(x.cal){const q=marcas.get(x.id.slice(2));m.push(q&&q.a?'Google Calendar, pasado del '+corto(q.fecha):'Google Calendar')}if(x.avisoError&&!h)m.push('<em>Sin aviso, mira el menú Avisos</em>');if(x.orig&&x.orig<x.fecha&&!h)m.push('Pasado del '+corto(x.orig));if(x.nota)m.push(esc(x.nota.length>60?x.nota.slice(0,60)+'…':x.nota));
+  if(late)m.push('<em>'+(x.fecha<t?'Atrasado, era el '+fmt(x.fecha,{day:'numeric',month:'short'}):'Ya pasó la hora')+'</em>');if(x.hora&&menu!=='cal')m.push(hora(x.hora));if(x.repite)m.push(cap(REP[x.repite]||''));if(!h&&!m.length&&!x.hora)m.push(x.fecha?'Durante el día':'Sin fecha');if(x.cal){const q=marcas.get(x.id.slice(2));m.push(q&&q.a?'Google Calendar, pasado del '+corto(q.fecha):'Google Calendar')}if(x.avisoError&&!h)m.push('<em>Sin aviso, toca la campana</em>');if(x.orig&&x.orig<x.fecha&&!h)m.push('Pasado del '+corto(x.orig));if(x.nota)m.push(esc(x.nota.length>60?x.nota.slice(0,60)+'…':x.nota));
   return `<div class="it ${h?'done':late?'late':''}" data-i="${esc(x.id)}" data-f="${f}"><div class="in"><div class="ic">${svgT(tipoX(x))}</div><button class="tx" data-e><b>${esc(x.titulo)}</b>${m.length?'<span>'+m.join(' · ')+'</span>':''}</button><button class="ck" data-c aria-pressed="${h}" aria-label="${h?'Volver a pendiente':'Marcar OK'}: ${esc(x.titulo)}"><i>${TICK}</i></button></div></div>`}
 const orden=(a,b)=>(a.fecha||'9').localeCompare(b.fecha||'9')||(a.hora||'99').localeCompare(b.hora||'99')||(a.creado||'').localeCompare(b.creado||'');
 const prox=x=>{let f=sig(x,mas(hoy(),1));for(let i=0;f&&hecho(x,f)&&i<8;i++)f=sig(x,mas(f,1));return f};
@@ -263,6 +263,7 @@ function pintar(){if(listo)setTimeout(pasaAuto);for(const m of['hoy','lis','cal'
   if(!listo&&menu!=='hoy')return;({hoy:pintarHoy,lis:pintarLis,cal:pintarCal,tab:pintarTab,avi:pintarAvi})[menu]()}
 const ir=m=>{menu=m;fd='';pintar();scrollTo(0,0)};
 document.querySelector('.dock').onclick=e=>{const b=e.target.closest('[data-m]');if(!b)return;if(b.dataset.m==='cal'){dia=hoy();if(window.NUBE)gErr=''}ir(b.dataset.m);if(menu==='cal')alHoy()};
+document.querySelectorAll('.cam').forEach(b=>b.onclick=()=>ir('avi'));
 const verDia=f=>{dia=f;cv='dia';pintar();scrollTo(0,0)};
 const alHoy=()=>{scrollTo(0,0);const n=cv==='mes'&&document.querySelector('.nu.hoy');if(n)n.scrollIntoView({block:'center'})};
 $('c-hoy').onclick=()=>{dia=hoy();pintar();alHoy()};$('c-v').onclick=e=>{const b=e.target.closest('[data-cv]');if(!b)return;cv=b.dataset.cv;try{localStorage.setItem('vistaCal',cv)}catch{}pintar();alHoy()};

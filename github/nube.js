@@ -38,7 +38,7 @@ function voz(){const g=window.vozGrabada&&vozGrabada();if(g)return g;const R=win
     'audio-capture':'No encontré un micrófono que funcione. Si tienes un equipo Bluetooth conectado, desconéctalo y prueba otra vez.',
     network:'No hay conexión con el servicio de voz de Google. Revisa tu internet.','language-not-supported':'El servicio de voz de este equipo no tiene español.',
     mudo:'El micrófono abrió, pero no entró sonido. Puede que lo esté usando otra app, como una llamada, o un equipo Bluetooth. Ciérralos y prueba otra vez.',
-    callado:'El dictado de Chrome abrió, pero no devolvió nada. No parece ser tu micrófono, sino el servicio de voz del equipo. Para confirmarlo, entra a Avisos y toca Probar micrófono.',
+    callado:'El dictado de Chrome abrió, pero no devolvió nada. No parece ser tu micrófono, sino el servicio de voz del equipo. Para confirmarlo, toca la campana y luego Probar micrófono.',
     ruido:'Escuché sonido, pero no entendí las palabras. Habla más cerca del equipo y prueba otra vez.',
     servicio:'El servicio de voz de este equipo no respondió. Revisa que la app Google esté activa y actualizada.'};
   function acaba(x,err){if(ses!==x)return;ses=null;r=null;clearTimeout(x.t);const t=(x.firme||x.parcial).trim();

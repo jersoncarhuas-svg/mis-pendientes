@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources><color name="tinta">#07202d</color><color name="fondo">#eef5f8</color>
+<style name="T" parent="@android:style/Theme.Material.Light.NoActionBar"><item name="android:statusBarColor">@color/tinta</item><item name="android:navigationBarColor">@color/fondo</item><item name="android:windowBackground">@color/fondo</item><item name="android:colorAccent">#d3165f</item></style>
+<style name="A" parent="@android:style/Theme.Material.NoActionBar"><item name="android:statusBarColor">@color/tinta</item><item name="android:navigationBarColor">@color/tinta</item><item name="android:windowBackground">@color/tinta</item></style></resources>

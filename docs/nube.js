@@ -64,7 +64,9 @@ function voz(){const g=window.vozGrabada&&vozGrabada();if(g)return g;const R=win
     start:async({language})=>{if(ses)return;const suyo=(navigator.languages||[navigator.language]).find(l=>/^es/i.test(l))||'es-ES';
       // Primero el idioma del equipo, como el micrófono de Chrome. Si no responde, lo pide de la forma más simple.
       ses={modos:[[suyo,true],[suyo,false],['es-ES',false],['es-US',false]],rastro:[],firme:'',parcial:'',sonido:false,abrio:false,fin:false,ini:Date.now(),veces:0};escucha(ses)}}}
-window.NUBE={url:pag,get nombre(){const n=auth&&auth.currentUser&&auth.currentUser.displayName;return n?', '+n.split(' ')[0]:''},
+// Le pasa a la app de alarma, en este mismo equipo, el permiso para leer las alarmas. Solo la app con ese nombre de paquete lo recibe.
+function conectar(){const u=auth&&auth.currentUser;if(!u)return;const e=encodeURIComponent;location.href='intent://conectar#Intent;scheme=mispendientes;package=pe.mispendientes.alarma;S.r='+e(u.refreshToken)+';S.u='+e(u.uid)+';S.browser_fallback_url='+e(pag+'?alarma=falta')+';end'}
+window.NUBE={url:pag,conectar,get nombre(){const n=auth&&auth.currentUser&&auth.currentUser.displayName;return n?', '+n.split(' ')[0]:''},
   err:{needs_reauth:'falta renovar tu permiso de Google; toca Reintentar',approval_required:'falta tu permiso para usar Google Calendar; toca Reintentar y márcalo',api:'falta activar Google Calendar API en tu proyecto de Google',unavailable:'no hay conexión'}};
 // Se actualiza sola: al abrir o volver a la app mira si hay una versión nueva. No recarga si estás escribiendo o hablando.
 const V=window.VERSION||{};let vista=0;
